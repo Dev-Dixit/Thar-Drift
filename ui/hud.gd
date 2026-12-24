@@ -14,6 +14,7 @@ var _stats: PanelContainer = Style.panel(Style.PILL, 28.0, 0.0)
 var _combo_alpha: float = 0.0
 var _last: Vector3i = Vector3i(-1, -1, -1)
 var _last_trick: int = -2
+var _space: Control = Control.new()
 
 
 func _init() -> void:
@@ -47,10 +48,9 @@ func _init() -> void:
 func arrange(left_handed: bool) -> void:
 	for child: Node in _bar.get_children():
 		_bar.remove_child(child)
-	var space: Control = Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in ([_pause, space, _stats] if left_handed else [_stats, space, _pause]) as Array[Control]:
+	_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part: Control in ([_pause, _space, _stats] if left_handed else [_stats, _space, _pause]) as Array[Control]:
 		_bar.add_child(part)
 
 

@@ -39,7 +39,7 @@ func _make_card(entry: Dictionary) -> Control:
 	figure.wear(entry)
 	var holder: Node2D = Node2D.new()
 	holder.position = Vector2(84, 152)
-	holder.scale = Vector2(66, 66)
+	holder.scale = Vector2(56, 56)
 	holder.add_child(figure)
 	stage.add_child(holder)
 	list.add_child(stage)
@@ -47,9 +47,10 @@ func _make_card(entry: Dictionary) -> Control:
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(name)
 	var about: Label = Style.label(entry["about"], 19, Style.SOFT)
+	about.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	about.custom_minimum_size = Vector2(176, 78)
+	about.custom_minimum_size = Vector2(176, 96)
 	list.add_child(about)
 	for trait_name: String in ["speed", "flip", "jump"]:
 		var line: HBoxContainer = Style.row(8)

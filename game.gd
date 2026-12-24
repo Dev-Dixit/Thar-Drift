@@ -258,6 +258,8 @@ func tick(dt: float) -> void:
 			ui.pause.close()
 			_let_go()
 	else:
+		if auto_pause and mode == Mode.RUN and _is_upright():
+			pause_run()
 		_simulate(dt)
 		view.held = _held
 		view.update(dt, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
@@ -270,6 +272,12 @@ func tick(dt: float) -> void:
 	ui.tick(dt)
 	ui.debug.tick(dt, script_ms, run)
 	_tell_page(dt)
+
+
+## A phone held upright shows the "turn your phone" page instead of the game.
+func _is_upright() -> bool:
+	var window: Vector2i = DisplayServer.window_get_size()
+	return window.y > window.x
 
 
 func _simulate(dt: float) -> void:
@@ -345,6 +353,7 @@ func pause_run() -> void:
 		return
 	mode = Mode.PAUSED
 	ui.hint("", Vector2.ZERO)
+	ui.hud.close()
 	ui.pause.open()
 
 
@@ -364,6 +373,7 @@ func _on_action(what: String, value: Variant) -> void:
 		"resume":
 			if mode == Mode.PAUSED and not ui.pause.is_counting():
 				ui.pause.start_count()
+				ui.hud.open()
 		"restart", "again":
 			ride_again()
 		"home":
@@ -547,6 +557,7 @@ func _notification(what: int) -> void:
 				if mode == Mode.RUN:
 					pause_run()
 				elif mode == Mode.PAUSED:
+					ui.hud.close()
 					ui.pause.open()
 		NOTIFICATION_WM_CLOSE_REQUEST:
 			if profile != null:

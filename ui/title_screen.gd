@@ -12,6 +12,7 @@ var _clock: float = 0.0
 ## Deepens the top of the sky a little when the title is light.
 var _shade: TextureRect = TextureRect.new()
 var _bar: HBoxContainer = Style.row(0)
+var _space: Control = Control.new()
 
 
 func _init() -> void:
@@ -62,10 +63,9 @@ func _init() -> void:
 func arrange(left_handed: bool) -> void:
 	for child: Node in _bar.get_children():
 		_bar.remove_child(child)
-	var space: Control = Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in ([_icons, space, _calm_box] if left_handed else [_calm_box, space, _icons]) as Array[Control]:
+	_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part: Control in ([_icons, _space, _calm_box] if left_handed else [_calm_box, _space, _icons]) as Array[Control]:
 		_bar.add_child(part)
 
 

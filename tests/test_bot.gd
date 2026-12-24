@@ -32,6 +32,7 @@ func _initialize() -> void:
 			run.events.clear()
 			steps += 1
 			if steps % 2 == 0:
+				camera.follow_chase(1.0 / 60.0, run.chaser.state == ChaserSim.State.CHASE)
 				camera.update(1.0 / 60.0, run.terrain, run.rider.x, run.rider.y, run.rider.vx)
 				shortest_view = minf(shortest_view, _watch(run, camera, first_seen))
 			if s < 50 and steps % 30 == 0:

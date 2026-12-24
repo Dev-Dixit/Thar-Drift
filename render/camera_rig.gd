@@ -3,7 +3,7 @@ extends RefCounted
 ## Decides what part of the world is on screen. Pure numbers, no nodes, so the
 ## fairness tests can use exactly the camera the player sees.
 
-const SEE_AHEAD: float = 1.42
+const SEE_AHEAD: float = 1.50
 const SHAKE_TIME: float = 0.14
 
 ## Centre of the view in metres, and the visible width in metres.
@@ -61,7 +61,7 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	wide += lifted * 1.1
 	wide = maxf(wide, (vx * SEE_AHEAD + 3.0) / lead)
 	# Highest and lowest things that must stay visible.
-	var high: float = ry - 3.4
+	var high: float = ry - 5.2
 	var low: float = ground + 1.6
 	var middle: float = 0.0
 	for i: int in 4:
@@ -134,7 +134,7 @@ func _place(rx: float, ry: float) -> void:
 	y = ry + _offset + _dip
 	# Whatever happens the rider and her head stay inside the picture.
 	var h: float = height()
-	y = clampf(y, ry - h * 0.40, ry - 3.0 + h * 0.46)
+	y = clampf(y, ry - h * 0.40, ry - 4.6 + h * 0.48)
 	if _shake > 0.0:
 		var k: float = _shake / SHAKE_TIME
 		x += sin(_shake * 170.0) * 0.16 * k

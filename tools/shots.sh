@@ -3,6 +3,7 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p shots build
+rm -f build/shots_*.log
 PARTS=${SHOT_PARTS:-3}
 ONLY=""; [ $# -gt 0 ] && { ONLY="--only=$(IFS=,; echo "$*")"; PARTS=1; } || rm -f shots/*.png
 for p in $(seq 0 $((PARTS - 1))); do
@@ -10,7 +11,7 @@ for p in $(seq 0 $((PARTS - 1))); do
     -s tests/shots.gd -- --part=$p --parts=$PARTS $ONLY >build/shots_$p.log 2>&1 &
 done
 wait
-cat build/shots_*.log | grep -E "ERROR|SHOTS|at: " | head -40
+cat build/shots_*.log | grep -E "ERROR|SHOTS W" | head -40
 EXPECTED="loading title run_start strip_start time_dawn time_day time_golden time_dusk time_night region_dunes region_fort region_gardens rope wall awning ravine water glide combo zoom_kite sandstorm rain chaser crash game_4x3 title_4x3 game_21x9 title_21x9 pause results goals riders workshop settings strip_jump strip_flip zoom_dune zoom_rider"
 [ $# -gt 0 ] && EXPECTED="$*"
 missing=0; total=0

@@ -9,7 +9,7 @@ var _title: Label = Style.label("", 40, Style.CREAM, true)
 var _note: Label = Style.label("", 23, Style.SOFT)
 var _rows: Array[Dictionary] = []
 var _previous: Button = Style.icon_button("back", "Previous level")
-var _next: Button = Style.icon_button("play", "Next level")
+var _next: Button = Style.icon_button("next", "Next level")
 
 
 func _init(goals: Goals) -> void:

@@ -4,7 +4,7 @@ extends Screen
 ## button, the name of the screen and the marigold purse.
 
 var content: MarginContainer = MarginContainer.new()
-var _purse: Label = Style.label("0", 28)
+var _purse: Label = null
 
 
 func _init(title: String, show_purse: bool) -> void:
@@ -26,6 +26,7 @@ func _init(title: String, show_purse: bool) -> void:
 		var row: HBoxContainer = Style.row(8)
 		pill.add_child(_pad(row, 20, 8))
 		row.add_child(Style.icon_box("flower", 30.0))
+		_purse = Style.label("0", 28)
 		row.add_child(_purse)
 		head.add_child(pill)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -43,4 +44,5 @@ static func _pad(inner: Control, x: int, y: int) -> MarginContainer:
 
 
 func refresh(profile: Profile) -> void:
-	_purse.text = Style.number(profile.flowers)
+	if _purse != null:
+		_purse.text = Style.number(profile.flowers)

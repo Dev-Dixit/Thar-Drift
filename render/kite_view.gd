@@ -194,9 +194,14 @@ func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int
 func _step_chains(hand: Vector2, wind: float) -> void:
 	var span: float = hand.distance_to(kite_at)
 	var link: float = span * 1.012 / float(POINTS - 1)
-	_chain(_string, _string_old, Vector2(-0.004, 0.0035), link)
 	_string[0] = hand
 	_string[POINTS - 1] = kite_at
+	_string_old[POINTS - 1] = kite_at
+	_chain(_string, _string_old, Vector2(-0.004, 0.0035), link)
+	# A taut string has no kinks: every point leans towards its neighbours.
+	for turn: int in 2:
+		for i: int in range(1, POINTS - 1):
+			_string[i] = _string[i].lerp((_string[i - 1] + _string[i + 1]) * 0.5, 0.45)
 	var root: Vector2 = kite_at + Vector2(0, 0.95).rotated(_turn)
 	var blow: Vector2 = Vector2(-0.012 - 0.006 * wind, 0.005 + 0.004 * sin(_clock * 4.0))
 	blow.y += 0.012 * sin(_clock * 6.5)

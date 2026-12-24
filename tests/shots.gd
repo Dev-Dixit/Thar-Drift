@@ -13,6 +13,7 @@ var _part: int = 0
 var _parts: int = 1
 var _count: int = 0
 var _index: int = 0
+var _size: Vector2i = Vector2i(1600, 720)
 
 
 func _initialize() -> void:
@@ -92,8 +93,12 @@ func _riding() -> void:
 		_until(func() -> bool: return game.run.rider.state == RiderSim.State.WALL and game.run.rider.state_time > 0.5, 120.0)
 		await _save("wall")
 	if _mine("awning"):
-		await _ride(75, 1, 1, 0)
-		_until(func() -> bool: return game.run.rider.x > 200.0 and _just_bounced(), 160.0, true)
+		for s: int in 30:
+			await _ride(75 + s, 1, 1, 0)
+			while game.run.rider.x < 1800.0 and not _just_bounced() and game.run.rider.state != RiderSim.State.CRASH:
+				_one(true)
+			if _just_bounced():
+				break
 		await _save("awning")
 	if _mine("ravine"):
 		await _ride(76, 1, 0, 0)
@@ -124,10 +129,14 @@ func _riding() -> void:
 		game.view._weather.flash = 0.8
 		await _save("rain")
 	if _mine("chaser"):
-		await _ride(83, 0, 2, 0)
-		_until(func() -> bool: return game.run.rider.x > 420.0 and game.run.rider.is_grounded(), 60.0)
-		game.run.chaser.start(game.run.rider)
-		_until(func() -> bool: return game.run.chaser.state == ChaserSim.State.CHASE and game.run.rider.x - game.run.chaser.x < 9.5, 20.0, false)
+		for s: int in 12:
+			await _ride(83 + s, 0, 2, 0)
+			_until(func() -> bool: return game.run.rider.x > 420.0 and game.run.rider.is_grounded(), 60.0)
+			game.run.chaser.start(game.run.rider)
+			while game.run.chaser.is_active() and not _guard_close():
+				_one(false)
+			if _guard_close():
+				break
 		await _save("chaser")
 	if _mine("crash"):
 		await _ride(84, 0, 1, 0)
@@ -207,8 +216,12 @@ func _shapes() -> void:
 # --------------------------------------------------------------- helpers
 
 func _set_size(w: int, h: int) -> void:
-	DisplayServer.window_set_size(Vector2i(w, h))
-	for i: int in 3:
+	_size = Vector2i(w, h)
+	root.size = _size
+	var from: int = Time.get_ticks_msec()
+	while DisplayServer.window_get_size() != _size and Time.get_ticks_msec() - from < 5000:
+		await process_frame
+	for i: int in 8:
 		await process_frame
 
 
@@ -285,6 +298,11 @@ func _just_bounced() -> bool:
 	return false
 
 
+func _guard_close() -> bool:
+	var gap: float = game.run.rider.x - game.run.chaser.x
+	return game.run.chaser.state == ChaserSim.State.CHASE and gap < 9.0 and game.run.rider.is_grounded()
+
+
 func _over_ravine() -> bool:
 	var e: Element = game.run.terrain.ravine_at(game.run.rider.x)
 	return e != null and game.run.rider.x > e.x0 + 2.0
@@ -315,7 +333,10 @@ func _flip_step() -> void:
 func _capture() -> Image:
 	for i: int in 2:
 		await process_frame
-	return root.get_texture().get_image()
+	var image: Image = root.get_texture().get_image()
+	if image.get_size() != _size:
+		print("SHOTS WARNING: picture is %s instead of %s" % [image.get_size(), _size])
+	return image
 
 
 func _save(name: String) -> void:

@@ -18,6 +18,9 @@ func _init() -> void:
 	super()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	modulate.a = 1.0
+	# The web page has already lifted the kite this far.
+	if OS.has_feature("web"):
+		_shown = 0.6
 	var g: Gradient = Gradient.new()
 	g.set_color(0, TOP)
 	g.set_color(1, HORIZON)

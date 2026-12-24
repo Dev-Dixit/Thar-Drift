@@ -11,6 +11,12 @@ if want terrain; then
 fi
 if want bot || want variety; then sim bot 120 -s tests/test_bot.gd; fi
 wait
+# Screen, export and Chrome jobs come after the simulations, to share the
+# processors fairly.
+if want screenshots; then job screenshots 300 bash tools/shots.sh; fi
+if want android; then job android 200 bash tools/check_android.sh; fi
+if want web; then job web 240 bash tools/check_web.sh; fi
+wait
 
 show scripts import scripts
 show unit movement
@@ -20,3 +26,6 @@ show forgiveness movement
 show terrain terrain_a terrain_b
 show bot bot
 show variety bot
+show android android
+show web web
+show screenshots screenshots

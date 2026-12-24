@@ -2,7 +2,7 @@
   "riders": [
     {"id": "mira", "name": "Mira", "about": "Kite maker. Balanced in everything.", "level": 1, "speed": 1.0, "flip": 1.0, "jump": 1.0,
      "skin": "#A8683F", "top": "#155E6B", "trim": "#F4A02C", "legs": "#F6E4C6", "hair": "#2B1B26", "board": "#8C3B2E", "head": "braid"},
-    {"id": "kabir", "name": "Kabir", "about": "Drummer. The fastest board, slow flips.", "level": 4, "speed": 1.09, "flip": 0.86, "jump": 0.98,
+    {"id": "kabir", "name": "Kabir", "about": "Drummer. Fast board, slow flips.", "level": 4, "speed": 1.09, "flip": 0.86, "jump": 0.98,
      "skin": "#8A5233", "top": "#8E2440", "trim": "#FCEBCB", "legs": "#2F3A66", "hair": "#F4A02C", "board": "#2F6F62", "head": "turban"},
     {"id": "tara", "name": "Tara", "about": "Stargazer. Quick flips, gentle speed.", "level": 8, "speed": 0.95, "flip": 1.2, "jump": 1.02,
      "skin": "#BC7C50", "top": "#4B3F8F", "trim": "#F28DA0", "legs": "#26304F", "hair": "#1E1626", "board": "#C99233", "head": "bun"},

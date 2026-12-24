@@ -163,22 +163,23 @@ static func gateway(variant: int) -> ArrayMesh:
 	return s.build()
 
 
-## Carved stepwell stairs going down behind the ground line.
+## The carved wall of a stepwell: straight tiers of small triangular stairs.
 static func steps_block(variant: int) -> ArrayMesh:
 	var s: Shape = Shape.new()
-	var rows: int = 5
+	var rows: int = 4
+	var w: float = 11.0
 	for r: int in rows:
-		var y: float = -0.85 * float(rows - r)
-		var w: float = 11.0 - 1.7 * float(rows - 1 - r)
-		var tone: Color = STONE_LIGHT.lerp(STONE_SHADE, float(r) / float(rows))
-		s.rect(-w * 0.5, y, w, 1.6, tone, STONE_SHADE)
-		var count: int = int(w / 1.5)
-		for k: int in count:
-			var x: float = -w * 0.5 + (float(k) + 0.5) * w / float(count)
-			# The small triangular stairs that stepwells are known for.
-			s.poly(PackedVector2Array([Vector2(x - 0.5, y + 0.85), Vector2(x, y + 0.14), Vector2(x + 0.5, y + 0.85)]), STONE_SHADE.lerp(STONE_DARK, 0.35))
+		var y: float = -0.9 * float(rows - r)
+		s.rect(-w * 0.5, y, w, 1.7, STONE_LIGHT.lerp(STONE_SHADE, float(r) / float(rows)), STONE_SHADE)
+		for k: int in 6:
+			var x: float = -w * 0.5 + 1.0 + (float(k) + 0.5 * float(r % 2)) * 1.65
+			for step: int in 3:
+				var half: float = 0.66 - 0.2 * float(step)
+				s.rect(x - half, y + 0.70 - 0.2 * float(step), half * 2.0, 0.2, STONE_SHADE.lerp(STONE_DARK, 0.35))
+	s.rect(-w * 0.5 - 0.25, -3.95, w + 0.5, 0.36, STONE_LIGHT, STONE)
 	if variant == 0:
-		chhatri(s, Vector2(0, -4.2), 0.62, STONE, STONE_SHADE, STONE_LIGHT)
+		chhatri(s, Vector2(-3.4, -3.9), 0.62, STONE, STONE_SHADE, STONE_LIGHT)
+		chhatri(s, Vector2(3.4, -3.9), 0.62, STONE, STONE_SHADE, STONE_LIGHT)
 	return s.build()
 
 

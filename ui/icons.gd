@@ -44,6 +44,8 @@ static func _draw(name: String) -> ArrayMesh:
 			s.limb(Vector2(0.15, -0.26), Vector2(0.15, 0.26), 0.075, 0.075, c)
 		"back":
 			s.stroke(PackedVector2Array([Vector2(0.14, -0.32), Vector2(-0.18, 0.0), Vector2(0.14, 0.32)]), 0.12, 0.12, c)
+		"next":
+			s.stroke(PackedVector2Array([Vector2(-0.14, -0.32), Vector2(0.18, 0.0), Vector2(-0.14, 0.32)]), 0.12, 0.12, c)
 		"play":
 			s.poly(PackedVector2Array([Vector2(-0.22, -0.34), Vector2(0.36, 0.0), Vector2(-0.22, 0.34)]), c)
 		"check":
@@ -54,7 +56,7 @@ static func _draw(name: String) -> ArrayMesh:
 		"flower":
 			return Props.marigold()
 		"ring":
-			s.ellipse(Vector2.ZERO, 0.34, 0.34, Color(1, 1, 1, 0.28))
+			s.ellipse(Vector2.ZERO, 0.34, 0.34, Color(1, 1, 1, 0.28), Color.TRANSPARENT, 0.0, 64)
 	return s.build()
 
 

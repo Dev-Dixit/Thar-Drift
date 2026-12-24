@@ -166,4 +166,6 @@ func tick(dt: float) -> void:
 		_toast_left = 2.6
 	_toast_left = maxf(_toast_left - dt, 0.0)
 	_toast.modulate.a = move_toward(_toast.modulate.a, 1.0 if _toast_left > 0.3 else 0.0, dt * 4.0)
+	if wants_blur:
+		_toast.modulate.a = 0.0
 	_toast.visible = _toast.modulate.a > 0.0

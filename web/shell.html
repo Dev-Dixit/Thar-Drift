@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#5B6C9E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="A calm, one-touch sandboarding game in the Thar desert.">
+<title>$GODOT_PROJECT_NAME</title>
+<style>
+@font-face { font-family: "Yatra One"; src: url("yatra-one.woff2") format("woff2"); font-display: swap; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #7A4F66; touch-action: none; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#canvas { display: block; outline: none; }
+#dawn { position: fixed; inset: 0; width: 100%; height: 100%; transition: opacity .35s; }
+#note { position: fixed; left: 0; right: 0; bottom: 9%; text-align: center; color: #FFF4DF; font: 22px "Yatra One", serif; padding: 0 24px; display: none; }
+#turn { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  background: linear-gradient(#5B6C9E, #F6C7A6 62%, #7A4F66 62.2%); color: #241531; font: min(26px, 6.4vw) "Yatra One", serif; text-align: center; }
+#turn p { margin: 0; white-space: nowrap; padding: 14px 26px; color: #FFF4DF; background: #2A1B3C; border-radius: 34px; }
+#turn svg { width: 46vw; max-width: 230px; animation: turn 3.6s ease-in-out infinite; }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (orientation: portrait) { #turn { display: flex; } }
+@media (prefers-reduced-motion: reduce) { #turn svg { animation: none; transform: rotate(-90deg); } }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This game needs a browser with canvas support.</canvas>
+<canvas id="dawn"></canvas>
+<div id="note"></div>
+<noscript><p style="position:fixed;inset:0;margin:auto;height:2em;text-align:center;color:#FFF4DF">Thar Drift needs JavaScript to run.</p></noscript>
+<div id="turn">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="58" y="18" width="84" height="164" rx="16" fill="#2A1B3C"/>
+    <rect x="66" y="32" width="68" height="136" rx="6" fill="#F6C7A6"/>
+    <path d="M66 48 Q66 32 72 32 H90 Q100 78 88 110 Q82 140 92 168 H72 Q66 168 66 160Z" fill="#7A4F66"/>
+    <g transform="rotate(90 114 100)"><path d="M114 78 L134 100 L114 122 L94 100Z" fill="#D8433F"/><path d="M114 78 L134 100 L114 100Z M114 100 L94 100 L114 122Z" fill="#FCEBCB"/>
+    <path d="M114 120 L121 130 L107 130Z" fill="#F4A02C"/></g>
+  </svg>
+  <p>Turn your phone sideways</p>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+(function () {
+  // The same dawn picture as the loading screen inside the game. The page
+  // lifts the kite part of the way, the game carries on from there.
+  var dawn = document.getElementById('dawn'), g = dawn.getContext('2d');
+  var wanted = 0, shown = 0, last = 0, alive = true;
+  function dune(w, h, y, swell, turn, color) {
+    g.fillStyle = color; g.beginPath(); g.moveTo(0, h);
+    for (var i = 0; i <= 48; i++) { var t = i / 48; g.lineTo(t * w, (y - swell * Math.sin(t * 3.1 + turn)) * h); }
+    g.lineTo(w, h); g.fill();
+  }
+  function face(list, color) {
+    g.fillStyle = g.strokeStyle = color; g.beginPath();
+    list.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); });
+    g.closePath(); g.fill(); g.stroke();
+  }
+  function draw(now) {
+    if (!alive) return;
+    var time = now / 1000, dt = Math.min(time - last, 0.1); last = time;
+    var k = window.devicePixelRatio || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k);
+    if (dawn.width !== w || dawn.height !== h) { dawn.width = w; dawn.height = h; }
+    shown += Math.max(-dt, Math.min(dt * 0.6, wanted - shown));
+    var sky = g.createLinearGradient(0, 0, 0, h * 0.72);
+    sky.addColorStop(0, '#5B6C9E'); sky.addColorStop(1, '#F6C7A6');
+    g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    dune(w, h, 0.76, 0.035, 0.4, '#D9A79A'); dune(w, h, 0.90, 0.06, 2.2, '#7A4F66');
+    var s = shown * shown * (3 - 2 * shown), x = w * 0.5 + Math.sin(time * 1.4) * h * 0.007, y = h * (0.66 - 0.32 * s);
+    g.strokeStyle = 'rgba(255,245,224,.75)'; g.lineWidth = h * 0.0028; g.beginPath();
+    for (var i = 0; i <= 24; i++) {
+      var t = i / 24, b = Math.sin(t * Math.PI);
+      g.lineTo(w * 0.44 + (x - w * 0.44) * t + h * 0.025 * b, h * 0.9 + (y - h * 0.9) * t + h * 0.036 * b);
+    }
+    g.stroke(); g.lineWidth = 1;
+    var a = 0.12 + 0.06 * Math.sin(time * 2), r = h * 0.055;
+    var p = [[0, -1.07], [1, 0], [0, 1], [-1, 0], [0, 0], [0.28, 1.28], [-0.28, 1.28], [0, 0.82]].map(function (v) {
+      return [x + (v[0] * Math.cos(a) - v[1] * Math.sin(a)) * r, y + (v[0] * Math.sin(a) + v[1] * Math.cos(a)) * r];
+    });
+    face([p[7], p[5], p[6]], '#F4A02C'); face([p[0], p[4], p[3]], '#D8433F'); face([p[1], p[2], p[4]], '#D8433F');
+    face([p[0], p[1], p[4]], '#FCEBCB'); face([p[4], p[2], p[3]], '#FCEBCB');
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  function sorry(text) {
+    var note = document.getElementById('note');
+    note.textContent = text; note.style.display = 'block';
+  }
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  var missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+  if (missing.length) { sorry('This browser is too old for Thar Drift. Please try a newer one.'); return; }
+  new Engine($GODOT_CONFIG).startGame({
+    onProgress: function (now, total) { if (total > 0) wanted = 0.6 * now / total; }
+  }).then(function () {
+    wanted = 0.6;
+    dawn.style.opacity = 0;
+    setTimeout(function () { alive = false; dawn.remove(); }, 400);
+  }, function (error) {
+    console.error(error);
+    sorry('The game could not start. Please reload the page.');
+  });
+}());
+</script>
+</body>
+</html>
