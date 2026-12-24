@@ -1,0 +1,266 @@
+extends Check
+## Unit, determinism, flip and forgiveness checks.
+
+const DT: float = RunSim.DT
+
+var tuning: Tuning = Tuning.load_default()
+var _bad: PackedStringArray = PackedStringArray()
+var _asserts: int = 0
+
+
+func _initialize() -> void:
+	match arg("only", "fast"):
+		"determinism":
+			_determinism()
+		_:
+			_unit()
+			_flip()
+			_forgiveness()
+	done()
+
+
+func expect(ok: bool, what: String) -> void:
+	_asserts += 1
+	if not ok:
+		_bad.append(what)
+
+
+func _run_at(seed_in: int, at: float, speed: float) -> RunSim:
+	var run: RunSim = RunSim.new(seed_in, tuning)
+	run.terrain.ensure(at + 260.0, at)
+	run.rider.place(at, speed)
+	return run
+
+
+## A run on a perfectly even slope with nothing on it.
+func _flat_run(slope: float, speed: float) -> RunSim:
+	var run: RunSim = RunSim.new(1, tuning)
+	run.terrain.elements.clear()
+	for i: int in range(-100, 1500):
+		run.terrain._y[i & Terrain.MASK] = float(i) * slope
+		run.terrain._s[i & Terrain.MASK] = slope
+	run.terrain.generated_to = 1500
+	run.rider.place(0.0, speed)
+	return run
+
+
+func _unit() -> void:
+	for key: String in tuning.ranges:
+		expect(tuning.get(key) != null, "tuning has " + key)
+		var entry: Dictionary = tuning.ranges[key]
+		expect(float(entry["value"]) >= float(entry["min"]) and float(entry["value"]) <= float(entry["max"]), key + " in range")
+	# Cruise speed on the average slope, minimum speed uphill, never above maximum.
+	var run: RunSim = _flat_run(0.15, 14.0)
+	for i: int in 2400:
+		run.step(false, false, false)
+		run.events.clear()
+	expect(absf(run.rider.speed - tuning.speed_cruise) < 0.6, "cruise speed is %.1f" % run.rider.speed)
+	run = _flat_run(-0.3, 19.0)
+	for i: int in 900:
+		run.step(false, false, false)
+	expect(run.rider.speed > tuning.speed_min - 0.3, "uphill speed is %.1f" % run.rider.speed)
+	run = _flat_run(0.7, 30.0)
+	for i: int in 900:
+		run.step(false, false, false)
+	expect(run.rider.speed <= tuning.speed_max + 0.001, "top speed is %.1f" % run.rider.speed)
+	# Speed is smooth on real ground when nothing is pressed.
+	var worst: float = 0.0
+	for s: int in 12:
+		run = RunSim.new(s, tuning)
+		run.set_calm(true)
+		run.terrain.elements.clear()
+		run.rider.place(10.0, 17.0)
+		var last: float = run.rider.vx
+		while run.rider.x < 1200.0:
+			run.step(false, false, false)
+			run.terrain.elements.clear()
+			worst = maxf(worst, absf(run.rider.vx - last))
+			last = run.rider.vx
+			run.events.clear()
+	expect(worst < 1.2, "largest speed change in one step is %.2f" % worst)
+	# Crashing: a bad landing angle, a rock, and breaking rocks while boosted.
+	run = _flat_run(0.15, 19.0)
+	run.step(true, false, true)
+	run.rider.angle = 2.2
+	run.rider.spin = 0.0
+	for i: int in 150:
+		run.rider.angle = 2.2
+		run.step(false, false, false)
+	expect(run.rider.state == RiderSim.State.CRASH, "a bad landing crashes")
+	for boosted: bool in [false, true]:
+		run = _flat_run(0.15, 19.0)
+		var rock: Element = Element.new()
+		rock.kind = Element.Kind.ROCK
+		rock.x0 = 20.0
+		rock.x1 = 21.6
+		run.terrain.elements.append(rock)
+		run.rider.boost_time = 5.0 if boosted else 0.0
+		for i: int in 200:
+			run.step(false, false, false)
+		expect((run.rider.state == RiderSim.State.CRASH) != boosted, "rock with boost %s" % boosted)
+	# Combo rules: ribbons multiply, then fade one by one.
+	run = _flat_run(0.15, 19.0)
+	run.tricks.add(Tricks.Trick.FLIP)
+	run.tricks.add(Tricks.Trick.ROPE)
+	run.tricks.bank(false)
+	expect(run.stats.score == 320, "two tricks score %d" % run.stats.score)
+	run.tricks.step(tuning.ribbon_fade + 0.01, true)
+	expect(run.tricks.ribbons == 1, "ribbons fade one at a time")
+	run.tricks.step(tuning.ribbon_fade + 0.01, true)
+	expect(run.tricks.ribbons == 0 and run.tricks.chain_mask == 0, "the chain ends with the last ribbon")
+	# Glide: quick tap in the air with a full kite, up to 6 seconds.
+	run = _flat_run(0.3, 24.0)
+	run.tricks.charge = 1.0
+	run.step(true, false, true)
+	run.step(false, true, false)
+	for i: int in 40:
+		run.step(false, false, false)
+	run.step(true, false, true)
+	for i: int in 8:
+		run.step(false, false, true)
+	run.step(false, true, false)
+	expect(run.rider.state == RiderSim.State.GLIDE, "quick tap starts the glide")
+	var glide_steps: int = 0
+	while run.rider.state == RiderSim.State.GLIDE and glide_steps < 2000:
+		run.step(false, false, true)
+		glide_steps += 1
+	expect(glide_steps * DT <= tuning.glide_time + 0.05 and glide_steps * DT > 2.5, "glide lasted %.1f s" % (glide_steps * DT))
+	run = _flat_run(0.3, 24.0)
+	run.step(true, false, true)
+	run.step(false, true, false)
+	for i: int in 40:
+		run.step(false, false, false)
+	run.step(true, false, true)
+	run.step(false, true, false)
+	expect(run.rider.state == RiderSim.State.AIR, "no glide without a full kite")
+	# Second chance works exactly once.
+	run = _flat_run(0.15, 19.0)
+	run.second_chances = 1
+	run.rider.crash(RiderSim.Fall.ROCK)
+	for i: int in 200:
+		run.step(false, false, false)
+	expect(not run.over and run.second_chances == 0, "second chance")
+	run.rider.crash(RiderSim.Fall.ROCK)
+	for i: int in 200:
+		run.step(false, false, false)
+	expect(run.over, "second crash ends the run")
+	# Day clock mapping.
+	expect(Ambience.time_index(Ambience.from_clock(12.0)) == 1, "noon is day")
+	expect(Ambience.time_index(Ambience.from_clock(23.0)) == 4, "23:00 is night")
+	expect(Ambience.time_index(Ambience.from_clock(6.5)) == 0, "6:30 is dawn")
+	_more_units()
+	report("unit", _bad.is_empty(), "%d assertions%s" % [_asserts, "" if _bad.is_empty() else ", failed: " + "; ".join(_bad)])
+
+
+func _more_units() -> void:
+	pass
+
+
+func _determinism() -> void:
+	var prints: PackedInt64Array = PackedInt64Array()
+	var inputs: PackedByteArray = PackedByteArray()
+	var end: float = 0.0
+	for turn: int in 2:
+		var run: RunSim = RunSim.new(77, tuning)
+		run.set_calm(true)
+		run.rider.push_off()
+		var bot: Bot = Bot.new(77)
+		var step: int = 0
+		var value: int = 0
+		while run.rider.x < 10000.0 and step < 200000:
+			if turn == 0:
+				bot.step(run, run.rider.x + 40.0)
+				inputs.append(int(bot.pressed) | (int(bot.released) << 1) | (int(bot.held) << 2))
+			var b: int = inputs[step] if step < inputs.size() else 0
+			run.step(b & 1 != 0, b & 2 != 0, b & 4 != 0)
+			run.events.clear()
+			if step % 60 == 0:
+				value = hash([value, run.fingerprint()])
+			step += 1
+		end = run.rider.x
+		prints.append(hash([value, run.fingerprint()]))
+	report("determinism", prints[0] == prints[1] and end >= 10000.0, "%d m replayed, fingerprints %x and %x" % [int(end), prints[0], prints[1]])
+
+
+## Finds dune crests on real ground, jumps there and holds for one flip.
+func _flip() -> void:
+	var tried: int = 0
+	var landed: int = 0
+	var shortest: float = 99.0
+	for s: int in 30:
+		var probe: RunSim = _run_at(s, 40.0, 19.0)
+		var at: float = 60.0
+		while at < 700.0:
+			probe.terrain.ensure(at + 260.0, at - 40.0)
+			var crest: bool = probe.terrain.slope_at(at) <= 0.0 and probe.terrain.slope_at(at + 1.0) > 0.0
+			if crest and probe.terrain.slope_at(at + 14.0) > 0.25:
+				tried += 1
+				var result: float = _try_flip(s, at)
+				if result > 0.0:
+					landed += 1
+					shortest = minf(shortest, result)
+				at += 40.0
+			at += 1.0
+	report("flip", tried >= 20 and landed == tried, "%d of %d crest jumps held one full flip and landed cleanly, shortest air time %.2f s" % [landed, tried, shortest])
+
+
+func _try_flip(seed_in: int, crest: float) -> float:
+	var run: RunSim = RunSim.new(seed_in, tuning)
+	run.terrain.ensure(crest + 200.0, crest - 60.0)
+	run.terrain.elements.clear()
+	run.rider.place(crest - 1.0, tuning.speed_cruise)
+	run.step(true, false, true)
+	var holding: bool = true
+	var air: float = 0.0
+	while run.rider.state == RiderSim.State.AIR and air < 5.0:
+		var release: bool = holding and run.rider._rotation > TAU - 0.75
+		run.step(false, release, holding and not release)
+		if release:
+			holding = false
+		air += DT
+	return air if run.rider.state == RiderSim.State.GROUND and run.stats.flips == 1 else 0.0
+
+
+func _buffer_jumps(steps_before: int) -> bool:
+	# First find the exact landing step, then tap just before it.
+	var land_step: int = 0
+	for turn: int in 2:
+		var run: RunSim = _flat_run(0.15, 19.0)
+		run.step(true, false, true)
+		run.step(false, true, false)
+		var i: int = 0
+		while run.rider.state == RiderSim.State.AIR and i < 400:
+			var tap: bool = turn == 1 and i == land_step - steps_before
+			var up: bool = turn == 1 and i == land_step - steps_before + 3
+			run.step(tap, up, turn == 1 and i >= land_step - steps_before and i < land_step - steps_before + 3)
+			i += 1
+		if turn == 0:
+			land_step = i
+		else:
+			for k: int in 3:
+				run.step(false, false, false)
+			return run.stats.jumps == 2 and run.rider.state == RiderSim.State.AIR
+	return false
+
+
+func _coyote_jumps(steps_after: int) -> bool:
+	var run: RunSim = _flat_run(0.15, 19.0)
+	var gap: Element = Element.new()
+	gap.kind = Element.Kind.RAVINE
+	gap.x0 = 10.0
+	gap.x1 = 18.0
+	run.terrain.elements.append(gap)
+	var i: int = 0
+	while run.rider.state == RiderSim.State.GROUND and i < 400:
+		run.step(false, false, false)
+		i += 1
+	for k: int in steps_after - 1:
+		run.step(false, false, false)
+	run.step(true, false, true)
+	return run.stats.jumps == 1
+
+
+func _forgiveness() -> void:
+	var buffer_ok: bool = _buffer_jumps(14) and _buffer_jumps(5) and not _buffer_jumps(17)
+	var coyote_ok: bool = _coyote_jumps(10) and _coyote_jumps(4) and not _coyote_jumps(12)
+	report("forgiveness", buffer_ok and coyote_ok, "jump buffer works at 117 ms and not at 142 ms: %s, coyote works at 83 ms and not at 100 ms: %s" % [buffer_ok, coyote_ok])

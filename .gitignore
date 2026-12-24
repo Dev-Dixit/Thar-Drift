@@ -1,0 +1,7 @@
+.godot/
+build/
+shots/*
+!shots/.gdignore
+__pycache__/
+*.idsig
+*.tmp

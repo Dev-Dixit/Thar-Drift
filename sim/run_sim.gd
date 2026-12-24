@@ -1,0 +1,90 @@
+class_name RunSim
+extends RefCounted
+## One complete run: ground, rider, tricks, chaser, weather and counters.
+## Call step() exactly 120 times per simulated second.
+
+const DT: float = 1.0 / 120.0
+const GENERATE_AHEAD: float = 260.0
+
+var tuning: Tuning
+var terrain: Terrain
+var rider: RiderSim
+var tricks: Tricks
+var chaser: ChaserSim
+var ambience: Ambience
+var stats: RunStats = RunStats.new()
+var events: SimEvents = SimEvents.new()
+var seed_value: int = 0
+var calm: bool = false
+## Bought in the workshop: gets Mira back on her feet once per run.
+var second_chances: int = 0
+var time: float = 0.0
+var over: bool = false
+
+
+func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3) -> void:
+	seed_value = seed_in
+	tuning = tuning_in
+	terrain = Terrain.new(seed_in, tuning)
+	terrain.ensure(GENERATE_AHEAD, 0.0)
+	tricks = Tricks.new(tuning, events, stats)
+	rider = RiderSim.new(tuning, terrain, events, tricks, stats)
+	chaser = ChaserSim.new(tuning, terrain, events)
+	ambience = Ambience.new(seed_in, start_time)
+
+
+func set_calm(value: bool) -> void:
+	calm = value
+	rider.calm = value
+
+
+## Applies a rider entry from riders.json.
+func set_rider(entry: Dictionary) -> void:
+	rider.speed_factor = entry["speed"]
+	rider.flip_factor = entry["flip"]
+	rider.jump_factor = entry["jump"]
+
+
+func region() -> int:
+	return terrain.region_at(rider.x)
+
+
+func step(pressed: bool, released: bool, held: bool) -> void:
+	time += DT
+	var before: float = rider.x
+	rider.step(DT, pressed, released, held)
+	terrain.ensure(rider.x + GENERATE_AHEAD, rider.x)
+	if not calm:
+		chaser.step(DT, rider, stats)
+	ambience.step(DT)
+	if rider.state == RiderSim.State.CRASH:
+		if rider.state_time > 0.75 and (calm or second_chances > 0):
+			if not calm:
+				second_chances -= 1
+			rider.recover()
+		elif rider.state_time > 1.0:
+			over = true
+	else:
+		_count(rider.x - before)
+
+
+func _count(moved: float) -> void:
+	if rider.state == RiderSim.State.SIT:
+		return
+	stats.distance = maxf(stats.distance, rider.x)
+	if ambience.storm > 0.5:
+		stats.storm_metres += moved
+	if ambience.rain > 0.5:
+		stats.rain_metres += moved
+	if ambience.is_night():
+		stats.night_metres += moved
+	stats.regions_seen |= 1 << region()
+
+
+## A number that changes if anything about the run differs. Used by tests.
+func fingerprint() -> int:
+	return hash([
+		rider.x, rider.y, rider.vx, rider.vy, rider.angle, rider.speed, rider.state,
+		stats.score, stats.flowers, stats.flips, tricks.charge, chaser.x, ambience.day_time,
+		ambience.weather, terrain.generated_to, terrain.elements.size(),
+	])
