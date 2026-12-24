@@ -20,3 +20,8 @@ Choices made while building, with the reason. Newest at the bottom.
 16. **Second chance** is bought once and then helps once in every run.
 17. **Web page and game share one loading picture.** The page lifts the kite to 60%, the game carries on from there. On Android the boot splash is the first frame of the same picture.
 18. **In portrait on web** the page covers the game with a turning phone and the ride pauses.
+19. **Sound files:** loops and music notes are .ogg, short effects .wav so they start at once and cost no decoding. 99 files, 8.4 MB.
+20. **Music is a small rule book, not a track:** four-bar bass, a tune that returns changed, flute only when there is energy, hand drums only at high speed or in combos. At night it gets lower and emptier.
+21. **A muted loop is stopped,** not played silently, to save battery.
+22. **The memory check compares the busiest moments of minute 2 and minute 12,** because sounding notes come and go. The limit stayed at 1 MB.
+23. **The flow check runs in a small window.** The cloud machine draws without a graphics card, and that slowness is not the game's.

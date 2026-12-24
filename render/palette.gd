@@ -71,9 +71,10 @@ func update(day_time: float, storm: float, rain: float, fort: float, garden: flo
 			dust.x *= lerpf(0.42, 1.0, light.x)
 			lab = lab.lerp(dust, storm * (0.62 if k <= HORIZON else 0.42 if k <= MID else 0.08))
 		if rain > 0.0 and k <= NEAR:
-			lab.y *= 1.0 - 0.5 * rain
-			lab.z *= 1.0 - 0.6 * rain
-			lab.x *= 1.0 - 0.12 * rain
+			# Rain clouds are cool blue, never brown.
+			lab.y = lerpf(lab.y, 0.004, 0.55 * rain)
+			lab.z = lerpf(lab.z, -0.038, 0.66 * rain)
+			lab.x *= 1.0 - 0.10 * rain
 		colors[k] = from_lab(lab)
 
 

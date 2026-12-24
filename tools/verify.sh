@@ -20,6 +20,10 @@ job() {
 }
 sim() { local name=$1 limit=$2; shift 2; job "$name" "$limit" godot --headless --path . "$@"; }
 
+# The same with a virtual screen, because --headless draws nothing.
+screen() { local name=$1 limit=$2; shift 2; job "$name" "$limit" xvfb-run -a -s "-screen 0 1700x1000x24" godot --audio-driver Dummy --path . --resolution 1600x720 "$@"; }
+small() { local name=$1 limit=$2; shift 2; job "$name" "$limit" xvfb-run -a -s "-screen 0 900x500x24" godot --audio-driver Dummy --path . --resolution 640x288 "$@"; }
+
 # Lines that mean trouble. The adb line is harmless, see section 2.
 errors() { grep -hE 'SCRIPT ERROR|SHADER ERROR|USER ERROR|ERROR:|Parse Error|Compile Error' "$@" | grep -v 'cannot connect to daemon at tcp:5037'; }
 

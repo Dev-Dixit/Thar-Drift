@@ -153,7 +153,79 @@ func _unit() -> void:
 
 
 func _more_units() -> void:
-	pass
+	_goal_units()
+	_calm_units()
+	_contrast_units()
+
+
+func _goal_units() -> void:
+	var goals: Goals = Goals.new()
+	expect(goals.levels.size() == Goals.LEVELS, "%d goal levels" % goals.levels.size())
+	var words: Dictionary = {}
+	for level: int in range(1, Goals.LEVELS + 1):
+		expect(goals.for_level(level).size() == 3, "level %d has not 3 goals" % level)
+		for goal: Dictionary in goals.for_level(level):
+			var id: String = "%s of level %d" % [goal["text"], level]
+			expect(not words.has(goal["text"]), id + " appears twice")
+			words[goal["text"]] = true
+			# Every goal can be reached: a run with huge counters finishes it.
+			var stats: RunStats = RunStats.new()
+			if goal.has("chain"):
+				stats.add_chain_mask(int(goal["chain"]))
+			else:
+				expect(stats.get(goal["stat"]) != null, id + " counts something unknown")
+				stats.set(goal["stat"], 999999)
+			expect(Goals.progress(goal, RunStats.new(), {}) < Goals.target(goal), id + " is done at the start")
+			expect(Goals.progress(goal, stats, {}) >= Goals.target(goal), id + " cannot be done")
+	var profile: Profile = Profile.new()
+	expect(goals.level_up(profile) == 0, "level up without goals")
+	profile.goals_done = ["1-0", "1-1", "1-2"]
+	expect(goals.level_up(profile) == 55 and profile.level == 2 and profile.goals_done.is_empty(), "level up is wrong")
+	for i: int in 3:
+		profile.glide_level = i
+		expect(WorkshopScreen.price_of("glide", profile) > 0, "glide step %d has no price" % i)
+	profile.glide_level = 3
+	expect(WorkshopScreen.price_of("glide", profile) == -1, "a full upgrade can still be bought")
+
+
+func _calm_units() -> void:
+	# Calm mode never ends, and a second chance helps exactly once.
+	var run: RunSim = RunSim.new(5, tuning)
+	run.set_calm(true)
+	run.rider.place(20.0, 15.0)
+	for k: int in 3:
+		run.rider.crash(RiderSim.Fall.ROCK)
+		for i: int in 360:
+			run.step(false, false, false)
+			run.events.clear()
+		expect(not run.over and run.rider.state != RiderSim.State.CRASH, "a calm ride ended")
+	run = RunSim.new(5, tuning)
+	run.second_chances = 1
+	run.rider.place(20.0, 15.0)
+	run.rider.crash(RiderSim.Fall.ROCK)
+	for i: int in 180:
+		run.step(false, false, false)
+	expect(not run.over and run.second_chances == 0, "the second chance did not help")
+	run.rider.crash(RiderSim.Fall.ROCK)
+	for i: int in 180:
+		run.step(false, false, false)
+	expect(run.over, "the second chance helped twice")
+
+
+## All text is at least 4.5 to 1 on the lightest thing behind its panel.
+func _contrast_units() -> void:
+	var palette: Palette = Palette.new()
+	var lightest: Color = Color.BLACK
+	for i: int in 100:
+		palette.update(float(i) / 100.0, 0.0, 0.0, 0.0, 0.0)
+		for k: int in [Palette.TOP, Palette.HORIZON, Palette.SUN, Palette.FAR]:
+			if Style.luminance(palette.colors[k]) > Style.luminance(lightest):
+				lightest = palette.colors[k]
+	var pill: Color = lightest.lerp(Color(Style.PILL, 1.0), Style.PILL.a)
+	var panel: Color = lightest.lerp(Color(Style.PANEL, 1.0), Style.PANEL.a)
+	for entry: Array in [["cream on a pill", Style.CREAM, pill], ["marigold on a pill", Style.MARIGOLD, pill], ["cream on a panel", Style.CREAM, panel], ["soft on a panel", Style.SOFT, panel], ["marigold on a panel", Style.MARIGOLD, panel], ["ink on marigold", Style.INK, Style.MARIGOLD]]:
+		var ratio: float = Style.contrast(entry[1], entry[2])
+		expect(ratio >= 4.5, "%s has contrast %.1f" % [entry[0], ratio])
 
 
 func _determinism() -> void:

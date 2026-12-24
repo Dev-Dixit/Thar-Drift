@@ -21,8 +21,8 @@ var kites: Array[String] = ["patang"]
 var glide_level: int = 0
 var pull_level: int = 0
 var second_chance: bool = false
-var music: float = 0.7
-var effects: float = 0.8
+var music: float = 0.8
+var effects: float = 0.9
 var vibration: bool = true
 var reduced_motion: bool = false
 var left_handed: bool = false
@@ -76,6 +76,9 @@ func _read(d: Dictionary) -> bool:
 		elif fresh[key] is String and value is String:
 			set(key, value)
 		elif fresh[key] is Dictionary and value is Dictionary:
+			for amount: Variant in (value as Dictionary).values():
+				if not (amount is float):
+					return false
 			set(key, value)
 		elif fresh[key] is Array and value is Array:
 			var list: Array[String] = []

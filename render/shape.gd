@@ -79,6 +79,9 @@ func rect(x: float, y: float, w: float, h: float, color: Color, low: Color = Col
 
 
 func ellipse(center: Vector2, rx: float, ry: float, color: Color, low: Color = Color.TRANSPARENT, tilt: float = 0.0, steps: int = 20) -> void:
+	# Large round shapes need more corners to look round.
+	if steps == 20 and maxf(rx, ry) > 0.8:
+		steps = 40
 	var points: PackedVector2Array = PackedVector2Array()
 	for k: int in steps:
 		var a: float = TAU * float(k) / float(steps)

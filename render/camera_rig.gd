@@ -69,7 +69,7 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 		low = maxf(low, ahead + 1.2)
 		high = minf(high, ahead - 2.5)
 		middle += ahead * 0.25
-	var need: float = (low - high) * aspect / 0.90
+	var need: float = (low - high) * aspect / 0.87
 	wide = maxf(wide, need)
 	goal_width = lerpf(wide, _tuning.cam_width_rest, title)
 	var tall: float = goal_width / aspect
@@ -77,7 +77,7 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	var calm_y: float = maxf(low - tall * 0.33, minf(ry - tall * 0.16, middle))
 	calm_y = minf(calm_y, ry - tall * 0.02)
 	var y_low: float = low - tall * 0.45
-	var y_high: float = high + tall * 0.45
+	var y_high: float = high + tall * 0.42
 	goal_y = clampf(calm_y, minf(y_low, y_high), maxf(y_low, y_high)) if y_low <= y_high else (low + high) * 0.5
 	goal_y = lerpf(goal_y, ry - tall * 0.16, title)
 

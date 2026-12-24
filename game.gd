@@ -17,6 +17,7 @@ var goals: Goals
 var run: RunSim
 var view: WorldView
 var ui: Ui = Ui.new()
+var sound: Sound
 var menu: String = ""
 var riders: Array = []
 var kites: Array = []
@@ -81,6 +82,10 @@ func _load_next() -> void:
 			goals = Goals.new()
 			riders = Content.read("res://content/riders.json")["riders"]
 			kites = Content.read("res://content/kites.json")["kites"]
+			profile.rider = _entry(riders, profile.rider)["id"]
+			profile.kite = _entry(kites, profile.kite)["id"]
+			sound = Sound.new()
+			add_child(sound)
 		1:
 			view = WorldView.new(tuning)
 			add_child(view)
@@ -257,6 +262,7 @@ func tick(dt: float) -> void:
 			mode = Mode.RUN
 			ui.pause.close()
 			_let_go()
+		sound.update(dt, run, false, true)
 	else:
 		if auto_pause and mode == Mode.RUN and _is_upright():
 			pause_run()
@@ -264,6 +270,10 @@ func tick(dt: float) -> void:
 		view.held = _held
 		view.update(dt, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
 		_after_step(dt)
+		sound.react(run.events, run.rider.state == RiderSim.State.CRASH)
+		if view.has_thunder():
+			sound.play("thunder", -9.0, 0.1)
+		sound.update(dt, run, mode == Mode.RUN, menu != "")
 		run.events.clear()
 	view.camera.title = move_toward(view.camera.title, _title_goal, dt / EASE_OUT_TIME)
 	if ui.title.is_open:
@@ -310,6 +320,7 @@ func _after_step(dt: float) -> void:
 					ui.toast("Second chance!")
 	if not run.calm:
 		for i: int in goals.check(profile, run.stats):
+			sound.play("goal", -11.0)
 			ui.toast("Goal: " + String(goals.for_level(profile.level)[i]["text"]))
 	if run.over:
 		_over_time += dt
@@ -358,6 +369,8 @@ func pause_run() -> void:
 
 
 func _on_action(what: String, value: Variant) -> void:
+	if what != "music" and what != "effects":
+		sound.play("tap", -9.0, 0.03)
 	match what:
 		"goals", "riders", "workshop", "settings":
 			if mode == Mode.TITLE and menu == "":
@@ -450,6 +463,8 @@ func _choose_kite(id: String) -> void:
 func _apply_settings() -> void:
 	view.reduced_motion = profile.reduced_motion
 	view.camera.reduced_motion = profile.reduced_motion
+	sound.music_volume = profile.music
+	sound.effects_volume = profile.effects
 	ui.arrange(profile.left_handed)
 
 
@@ -499,6 +514,8 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch):
 		return
 	var touch: InputEventScreenTouch = event
+	if sound != null:
+		sound.wake()
 	if touch.pressed:
 		# Five quick taps in the top-left corner open the debug panel.
 		if touch.position.x < 110.0 and touch.position.y < 110.0:
@@ -518,6 +535,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _held:
 			_touches[(event as InputEventScreenTouch).index] = true
 	elif event is InputEventKey and not event.is_echo():
+		sound.wake()
 		var key: InputEventKey = event
 		if key.keycode == KEY_SPACE or key.keycode == KEY_UP:
 			if key.pressed:
@@ -552,8 +570,13 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			go_back()
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			if sound != null:
+				sound.rest(false)
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			if auto_pause:
+				if sound != null:
+					sound.rest(true)
 				if mode == Mode.RUN:
 					pause_run()
 				elif mode == Mode.PAUSED:

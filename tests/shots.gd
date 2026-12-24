@@ -49,8 +49,7 @@ func _all() -> void:
 	await _shapes()
 	print("SHOTS %d saved" % _count)
 	game.queue_free()
-	await process_frame
-	await process_frame
+	await create_timer(0.5).timeout
 	quit()
 
 

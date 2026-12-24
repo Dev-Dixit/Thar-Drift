@@ -9,6 +9,8 @@ var front: MeshInstance2D = MeshInstance2D.new()
 var sand: MeshInstance2D = MeshInstance2D.new()
 var rain: MeshInstance2D = MeshInstance2D.new()
 var flash: float = 0.0
+## True only in the frame in which lightning starts.
+var struck: bool = false
 var _flash_wait: float = 6.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -88,9 +90,11 @@ func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shi
 	r.set_shader_parameter("streak", Vector2(46.0, 2.2) * screen.y / 720.0)
 	r.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#DCE9F5"), 0.7), 0.40))
 	# Distant lightning: a soft glow in the clouds, never a hard flash.
+	struck = false
 	flash = maxf(flash - dt * 1.6, 0.0)
 	if ambience.rain > 0.6 and not calm_light:
 		_flash_wait -= dt
 		if _flash_wait <= 0.0:
 			_flash_wait = _rng.randf_range(5.0, 11.0)
 			flash = 1.0
+			struck = true

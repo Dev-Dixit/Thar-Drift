@@ -50,10 +50,6 @@ func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning) -> void:
 		item.visible = false
 	_hint.add_child(MenuScreen._pad(_hint_text, 24, 6))
 	_toast.add_child(MenuScreen._pad(_toast_text, 26, 8))
-	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast.offset_bottom = -34
 	add_child(_hint)
 	for screen: Screen in [hud, title, results, pause]:
 		_add(screen)
@@ -147,7 +143,7 @@ func is_dark() -> bool:
 func tick(dt: float) -> void:
 	for screen: Screen in _screens:
 		screen.tick(dt)
-	_fade.color.a = move_toward(_fade.color.a, _fade_goal, dt / 0.2)
+	_fade.color.a = move_toward(_fade.color.a, _fade_goal, dt / 0.15)
 	_fade.visible = _fade.color.a > 0.0
 	var wants_blur: bool = pause.is_open and not pause.is_counting()
 	for id: String in menus:
@@ -162,6 +158,8 @@ func tick(dt: float) -> void:
 	if _toast_left <= 0.0 and not _toasts.is_empty():
 		_toast_text.text = _toasts[0]
 		_toast.reset_size()
+		var room: Vector2 = get_viewport().get_visible_rect().size
+		_toast.position = Vector2((room.x - _toast.size.x) * 0.5, room.y - _toast.size.y - 34.0)
 		_toasts.remove_at(0)
 		_toast_left = 2.6
 	_toast_left = maxf(_toast_left - dt, 0.0)

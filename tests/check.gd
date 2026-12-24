@@ -12,6 +12,8 @@ func report(name: String, passed: bool, value: String) -> void:
 
 
 func done() -> void:
+	# The sound thread needs a moment to let go of what was playing.
+	await create_timer(0.4).timeout
 	quit(1 if failures > 0 else 0)
 
 

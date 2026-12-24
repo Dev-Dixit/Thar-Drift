@@ -8,7 +8,7 @@ const CREAM: Color = Color("#FFF4DF")
 const SOFT: Color = Color("#D9CBDD")
 const MARIGOLD: Color = Color("#F7A833")
 const PANEL: Color = Color(0.165, 0.105, 0.235, 0.90)
-const PILL: Color = Color(0.13, 0.08, 0.19, 0.74)
+const PILL: Color = Color(0.13, 0.08, 0.19, 0.82)
 const LINE: Color = Color(1.0, 0.95, 0.87, 0.14)
 const TOUCH: float = 72.0
 

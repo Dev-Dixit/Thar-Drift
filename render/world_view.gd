@@ -310,6 +310,10 @@ func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
 		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.09 + 0.20 * lift, 0.35 + 0.65 * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
 
 
+func has_thunder() -> bool:
+	return _weather.struck
+
+
 ## Draws every material once so nothing stutters the first time it is used.
 func warm_up() -> void:
 	for i: int in 3:
