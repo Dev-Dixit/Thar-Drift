@@ -1,5 +1,7 @@
 # Thar Drift: game spec
 
+**Spec version 2: Godot 4, Android and web.**
+
 "Thar Drift" is a working title. This file is the single source of truth for the build. If anything is unclear, choose the option that makes the game calmer, smoother and easier to read, write the choice in `docs/DECISIONS.md`, and keep going. Do not stop to ask questions.
 
 ## 1. What we are building
@@ -19,27 +21,42 @@ A side-view, one-touch endless sandboarding game for phones. It belongs to the s
 
 | Part | Choice |
 | :- | :- |
-| Language and build | TypeScript (strict), Vite |
-| Rendering | PixiJS v8, WebGL |
-| Audio | Web Audio API, all sound synthesised in code |
-| Tests | Vitest for simulation, Playwright using the Chrome already installed at `/usr/bin/google-chrome` |
-| Phone app | Capacitor, Android project committed in `android/` |
-| Saves | `localStorage`, wrapped in try/catch, with a version number |
+| Engine | Godot 4.7.2, standard build. Do not change the version |
+| Language | GDScript only, fully typed. C# cannot be exported to web |
+| Renderer | Compatibility (`gl_compatibility`) on every platform. Web supports nothing else |
+| Targets | Android APK (arm64) and web (single-threaded, no special server headers) |
+| Tests | GDScript test scripts run by Godot itself, plus Playwright for Python with `/usr/bin/google-chrome` for the web build |
+| Saves | One JSON file in `user://`, with a version number, written to a temporary file and then renamed |
 
-Pin exact versions. Use npm packages only, no CDN links, no external fonts or files at runtime. The game must work offline. If a display font is needed, bundle one from an `@fontsource` npm package and keep its licence.
+**Setup.** `setup.sh` came with this file. Move it to `tools/setup.sh`, then run `bash tools/setup.sh`. It installs Godot, the export templates, a virtual screen and the Android signing tools, and has been tested on Ubuntu 24.04. Run it again whenever the cloud machine has been replaced. If its downloads are blocked, print its error message clearly, push what you have and stop, because nothing else can work without it.
 
-**Structure rule:** the simulation knows nothing about rendering.
+**No editor window is available.** Write `.tscn`, `.tres`, `project.godot` and `export_presets.cfg` as text, or build scenes in code. Commit the `.import` and `.uid` files. Ignore `.godot/`.
+
+**Structure rule:** the simulation knows nothing about drawing.
 
 ```
-src/sim/      physics, terrain, rider, tricks, obstacles, chaser, scoring (pure, no DOM, no Pixi)
-src/render/   camera, sky, parallax, terrain mesh, rider, kite, particles, weather
-src/ui/       loading, title, HUD, pause, results, goals, riders, workshop, settings
-src/audio/    music, wind, effects
-src/content/  tuning.json, palettes.json, goals.json, riders.json, terrain pieces
-src/bot/      automatic player used by the tests
+sim/       physics, terrain, rider, tricks, obstacles, chaser, scoring (plain RefCounted classes, no nodes)
+render/    camera, sky, parallax, terrain mesh, rider, kite, particles, weather, shaders
+ui/        loading, title, HUD, pause, results, goals, riders, workshop, settings
+audio/     players, mixing, generated sound files
+content/   tuning.json, palettes.json, goals.json, riders.json, terrain pieces
+bot/       automatic player used by the tests
+tests/     every check in section 11
+tools/     setup.sh, verify.sh, shots.sh, export.sh, make_audio.py
 ```
 
-The simulation runs at a fixed 120 steps per second with interpolation when drawing. The same seed and the same inputs must always give the same run.
+Do not use Godot's physics engine for the rider. The simulation runs its own fixed 120 steps per second, with interpolation when drawing. The same seed and the same inputs must always give the same run. Use one seeded `RandomNumberGenerator` per system, never the global random functions.
+
+**Known Godot traps. Handle all of them.**
+
+- **Jagged edges:** 2D MSAA does nothing in the Compatibility renderer. Every large shape (dunes, hills, rider, kite, buildings) needs its own soft edge: a thin strip about 1.5 screen pixels wide along the outline whose vertex alpha fades to 0, or an equivalent shader. Check edges in zoomed screenshots.
+- **Errors do not fail the command:** Godot can print `SCRIPT ERROR` and still exit with code 0, or hang forever. Wrap every Godot command in `timeout`, and treat any `SCRIPT ERROR`, `SHADER ERROR` or unexpected `ERROR:` line as a failure.
+- **`cannot connect to daemon at tcp:5037`** during export is harmless. Ignore that one line only.
+- **Screenshots need a screen:** use `xvfb-run -a godot --audio-driver Dummy ...`. `--headless` draws nothing.
+- **First-use stutter:** draw every shader, particle and material once behind the loading screen.
+- **Banding:** wide sky gradients need a little noise dithering in the shader.
+- **Memory:** reuse objects through pools. Create nothing new per frame during a run.
+- **Default branding:** replace the Godot boot splash, icon and web page with our own.
 
 ## 3. Controls: one touch only
 
@@ -61,7 +78,7 @@ Forgiveness rules, all required:
 
 ## 4. Movement and feel
 
-This is the most important section. Spend the most time here. Put every number in `tuning.json`. These are starting values; adjust them until the movement feels right.
+This is the most important section. Spend the most time here. Put every number in `content/tuning.json`. These are starting values; adjust them until the movement feels right.
 
 | Value | Start |
 | :- | :- |
@@ -117,7 +134,7 @@ Terrain is endless, generated from a seed in chunks and always curving smoothly 
 
 ## 6. Look
 
-Flat, soft-edged shapes with gentle gradients, strong silhouettes and lots of empty space. No outlines, no textures that look noisy, no neon, no glossy effects.
+Flat, soft-edged shapes with gentle gradients, strong silhouettes and lots of empty space. Clean, smooth edges on every shape (see the traps in section 2). No outlines, no textures that look noisy, no neon, no glossy effects.
 
 **Depth:** at least 6 parallax layers. The further away a layer is, the closer its colour is to the sky at the horizon. The dune the rider is on is the darkest or most saturated large shape, and the rider must stand out clearly against everything at all times.
 
@@ -137,19 +154,19 @@ Flat, soft-edged shapes with gentle gradients, strong silhouettes and lots of em
 
 ## 7. Sound
 
-All synthesised, nothing sampled from elsewhere.
+Make every sound in this repo with `tools/make_audio.py` (Python and numpy) and commit both the script and the finished files. Do not generate audio live in the game and do not use `AudioStreamGenerator`, because it breaks up in the single-threaded web build. Bake reverb into the files, because bus effects are unreliable on web. Keep all audio under 12 MB.
 
-- **Music:** slow, warm, generative. Soft plucked strings, a low drone and a breathy flute on a pentatonic scale. Layers come in with speed and combos and thin out at night. It must not audibly loop.
-- **Wind and board:** wind rises with speed and height. The board hisses on sand, hums on rope, rumbles on stone, splashes in water.
-- **Effects:** jump, flip, clean landing, perfect landing (a small bell), marigold (notes climb the scale when collected in a row), pot smash, chaser bell, crash (soft, never harsh).
-- Separate music and effects volume. Audio starts on the first touch and pauses when the app goes into the background.
+- **Music:** slow, warm, never obviously looping. Record single notes and short phrases for soft plucked strings, a low drone and a breathy flute on a pentatonic scale. The game places them in time by simple musical rules. Layers come in with speed and combos and thin out at night.
+- **Wind and board:** smooth loops whose volume and pitch follow speed and height. The board hisses on sand, hums on rope, rumbles on stone, splashes in water.
+- **Effects:** jump, flip, clean landing, perfect landing (a small bell), marigold (notes climb the scale when collected in a row), pot smash, chaser bell, crash (soft, never harsh). At least 3 variations of any sound heard often.
+- Separate music and effects volume. On web, audio starts on the first touch. It pauses when the app goes into the background.
 - Light vibration on landing and crash on phones, with a switch to turn it off.
 
 ## 8. Screens
 
 Design the start so the player never feels a jump between screens.
 
-1. **Loading:** the horizon at dawn with the small kite rising as real progress increases. No percentage text. Fades straight into the title. At least 1.2 seconds, so it never flashes.
+1. **Loading:** the horizon at dawn with the small kite rising as real progress increases. No percentage text. Fades straight into the title. At least 1.2 seconds, so it never flashes. The Android boot splash and the web page use the same dawn colours and kite, so the player sees one continuous loading screen and never a Godot logo.
 2. **Title:** the live game world, slowly moving. Mira sits on a dune crest with her kite in the wind. Game title, "Tap to ride", and small icons for goals, riders, workshop and settings. The sky matches the player's local time of day.
 3. **Starting a run:** a tap makes Mira stand, hop on the board and push off while the camera eases back and the title fades. One continuous shot, no cut, control within 1.5 seconds.
 4. **First run only:** two hints shown in the world at the right moment: "Tap to jump" and "Hold to flip". Each disappears once done. No tutorial screen.
@@ -161,68 +178,78 @@ Design the start so the player never feels a jump between screens.
 10. **Workshop:** spend marigolds on longer glide, stronger marigold pull, a one-time second chance per run, and 6 kite designs.
 11. **Settings:** music, effects, vibration, reduced motion, left-handed layout, reset progress with a confirm step.
 
-Landscape only, from 4:3 to 21:9. In portrait, show a small friendly "turn your phone" screen. Touch targets are at least 48 px. Use one display font and one text font. Text contrast at least 4.5:1 against the busiest background it can appear on.
+The Android back button works like Esc and closes the current screen.
+
+Landscape only, from 4:3 to 21:9. In portrait on web, show a small friendly "turn your phone" screen. Touch targets are at least 48 px. Use one display font and one text font. Text contrast at least 4.5:1 against the busiest background it can appear on.
 
 Also include a **calm mode** from the title: no score, no crashes that end the run, no chaser.
 
 ## 9. Out of scope
 
-Ads, purchases, accounts, online leaderboards, analytics, iOS build, store listing. Do not add placeholders for them.
+Ads, purchases, accounts, online leaderboards, analytics, iOS build, Play Store bundle (AAB) and store listing. Do not add placeholders for them.
 
 ## 10. How to work
 
-First create `CLAUDE.md` with the working rules from this section, so they survive when the conversation is summarised. Then create `PROGRESS.md` with every milestone below as a checklist. After any interruption, read both files before doing anything else.
+First run the setup. Then create `CLAUDE.md` with the working rules from this section and the Godot traps from section 2, so they survive when the conversation is summarised. Then create `PROGRESS.md` with every milestone below as a checklist. After any interruption, read both files before doing anything else.
 
 | # | Milestone | Done when |
 | :- | :- | :- |
 | M1 | Movement prototype with plain shapes | Riding, jumping, flipping and landing pass the simulation tests |
-| M2 | Terrain, all rideable elements, fairness | The bot passes on all test seeds |
+| M2 | Terrain, all rideable elements, fairness, and a **phone test build** | The bot passes on all test seeds, and an APK is pushed (see below) |
 | M3 | Look: sky, layers, rider, kite, particles, weather | Screenshots pass review in all five times of day |
-| M4 | Full screen flow, from loading to results | Playwright plays the whole flow |
+| M4 | Full screen flow, from loading to results | The flow test plays the whole flow |
 | M5 | Audio | Every event has a sound, mute and background pause work |
 | M6 | Goals, riders, workshop, saves | Progress survives a reload |
-| M7 | Phone: Capacitor, safe areas, performance | Budgets met, Android project committed |
+| M7 | Android and web builds, safe areas, performance | Budgets met, both builds exported and checked |
 | M8 | Polish pass | Section 12 completed |
 
+- **Phone test build at M2:** the owner will try it on a real phone while you carry on. Include a basic sky with 6 parallax layers, sand particles and a heavy sandstorm, so speed can be judged early, plus the debug panel from section 13 with a frame rate display. Push it as `release/thar-drift.apk`, then continue with M3 without waiting.
+- Commit new APK files only at M2, M7 and M8, so the repo stays small.
 - Commit and push at the end of every milestone and at least once per hour of work. The cloud machine can be reclaimed, and anything not pushed is lost.
 - Finish one milestone properly before starting the next. Do not leave placeholder art, TODO comments or dead buttons.
 - Never delete, skip or loosen a test or a budget to make it pass. If a limit is truly wrong, explain why in `docs/DECISIONS.md` and change it in its own commit.
 - If one approach fails three times, write down why and try a different one.
 
-## 11. `npm run verify`
+## 11. `bash tools/verify.sh`
 
 Build this command during M1 and extend it with each milestone. It runs every check, prints one line per check as `PASS` or `FAIL` with the measured value, and finishes with exactly `VERIFY: ALL PASS` and exit code 0, or `VERIFY: FAILED` and exit code 1.
 
 | Check | Passes when |
 | :- | :- |
-| types, lint, unit | No errors |
+| scripts | The project imports and every script loads with no errors. Untyped code and unused variables count as errors |
+| unit | All unit tests pass |
 | determinism | Same seed and inputs give an identical result over 10,000 m |
 | flip | One full flip fits in a normal jump off a dune crest and lands cleanly |
 | forgiveness | Jump buffer and coyote time work at their limits and fail just beyond them |
 | terrain | 200 seeds × 10,000 m: no slope corners, average fall 12 to 18%, all fairness rules hold |
 | bot | A simple bot, using only the one-touch input and what is visible on screen, reaches 2,000 m on at least 90% of 100 seeds |
 | variety | Over 50 bot runs, every element, region, weather and time of day appears |
-| flow | Playwright: loading → title → run → pause → resume → crash → results → ride again, with zero console errors |
+| flow | In the running game, using real touch events: loading → title → run → pause → resume → crash → results → ride again, with zero errors |
 | menus | Every button on every screen opens, works and closes |
-| saves | Goals, marigolds, unlocks and settings survive a reload, and a corrupted save resets safely |
-| performance | Average game code time under 6 ms per frame over 60 seconds, with fewer than 120 draw calls and no memory growth over 10 minutes of simulated play |
-| size | `release/thar-drift.html` is under 4 MB and runs offline |
+| saves | Goals, marigolds, unlocks and settings survive a restart, and a corrupted save resets safely |
+| performance | Over 60 seconds in a sandstorm: script time averages under 2 ms per frame with 99% of frames under 4 ms, and draw calls stay under 120. No growth in memory or node count over 10 minutes of simulated play |
+| android | The release APK exports, `apksigner verify` passes, and it is under 60 MB |
+| web | The web build exports, loads in Chrome from a plain local server, starts a run by touch and scores distance with zero console errors. All files together are under 20 MB when gzipped |
 | screenshots | All images in section 12 are created |
 
-The whole command must finish in under 8 minutes, because a single command in the cloud session can run for 10 at most. Run checks in parallel where possible, and run simulations faster than real time.
+The whole command must finish in under 8 minutes, because a single command in the cloud session can run for 10 at most. Run checks in parallel where possible, and run simulations with `--headless`, faster than real time.
 
-The cloud machine has no graphics card, so do not judge performance by frames per second there. Use code time and draw calls as above.
+The cloud machine has no graphics card, so do not judge performance by frames per second there. Its processor is also much faster than a cheap phone's, which is why the script budget is only 2 ms.
+
+For the web check, start Chrome with `--no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader`, wait for the game to report that it is ready, and let the game publish its current screen and distance to a JavaScript variable in test mode.
 
 ## 12. Visual review
 
-`npm run shots` saves these to `shots/` at 1600×720: loading, title, run start, all five times of day, all three regions, rope, wall, awning, glide, a 5-ribbon combo, sandstorm, rain, chaser, crash, pause, results, goals, riders, workshop, settings. Also title and gameplay at 4:3 and 21:9. For movement, save strips of 8 frames, 80 ms apart, for a jump, a flip with landing, and the title-to-run transition.
+`bash tools/shots.sh` saves these to `shots/` at 1600×720: loading, title, run start, all five times of day, all three regions, rope, wall, awning, glide, a 5-ribbon combo, sandstorm, rain, chaser, crash, pause, results, goals, riders, workshop, settings. Also title and gameplay at 4:3 and 21:9. For movement, save strips of 8 frames, 80 ms apart, for a jump, a flip with landing, and the title-to-run transition.
 
-Open the images and actually look at them. For each, write what is wrong in `docs/REVIEW.md`: rider hard to see, muddy colours, empty or cluttered composition, text too small or hard to read, elements overlapping, stiff poses, visible seams, anything that looks unfinished. Fix the problems, take the shots again and repeat. Do at least 3 full rounds. The review ends when a complete round finds no open problems.
+Also save 4× zoomed crops of a dune edge, the rider and the kite, to check that edges are smooth.
+
+Open the images and actually look at them. For each, write what is wrong in `docs/REVIEW.md`: rider hard to see, muddy colours, empty or cluttered composition, text too small or hard to read, elements overlapping, stiff poses, jagged edges, colour banding, visible seams, anything that looks unfinished. Fix the problems, take the shots again and repeat. Do at least 3 full rounds. The review ends when a complete round finds no open problems.
 
 ## 13. What to hand over
 
-- `release/thar-drift.html`: the whole game in one file that opens with a double click.
-- `.github/workflows/android.yml`: builds a debug APK and attaches it to the workflow run. If GitHub refuses the push because of this file, save it as `docs/android-workflow.yml.txt`, push everything else and explain it in the README.
-- `?debug=1`: an on-screen panel with live sliders for `tuning.json`, seed, region, time of day and weather, plus a "copy values" button.
-- `README.md`: how to play, run, test, tune and build the APK, with 3 screenshots.
+- `release/thar-drift.apk`: installs on a phone. Built with `--export-release` and signed with the test key in `tools/debug.keystore`, which stays the same so updates install over the old version.
+- `release/web/`: the complete web build. It can be copied to any static web host.
+- **Debug panel**, opened by tapping the top-left corner 5 times on any screen, or with `?debug=1` on web: live sliders for `tuning.json`, seed, region, time of day and weather, a frame rate and draw call display, and a "copy values" button.
+- `README.md`: how to play, set up, test, tune and export both builds. Include how to install the APK on a phone, a short nginx example for hosting the web build with gzip and the correct `application/wasm` type, what is still needed for the Play Store, and 3 screenshots.
 - `docs/DECISIONS.md` and `docs/REVIEW.md`.
