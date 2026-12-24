@@ -23,7 +23,7 @@ func _init(kites: Array) -> void:
 	row.add_child(left)
 	left.add_child(_make_upgrade("glide", "Longer glide", "The kite carries you further"))
 	left.add_child(_make_upgrade("pull", "Marigold pull", "Flowers drift towards you"))
-	left.add_child(_make_upgrade("chance", "Second chance", "The kite saves you once per run"))
+	left.add_child(_make_upgrade("chance", "Second chance", "One rescue in every run"))
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 12)

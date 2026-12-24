@@ -34,13 +34,16 @@ static func _draw_birds() -> ArrayMesh:
 	for k: int in 7:
 		var id: float = float(k) / 10.0
 		var at: Vector2 = Vector2(float(k) * 0.85 - 2.5 + 0.3 * sin(float(k) * 2.2), 0.0)
-		s.limb(at + Vector2(-0.24, -0.16), at + Vector2(0.14, -0.22), 0.045, 0.10, Color(id, 0, 0))
-		s.limb(at + Vector2(0.17, -0.30), at + Vector2(0.27, -0.29), 0.065, 0.02, Color(id, 0, 0))
+		var tone: Color = Color(id, 0, 0)
+		s.poly(PackedVector2Array([at + Vector2(0.20, -0.27), at + Vector2(0.10, -0.15), at + Vector2(-0.10, -0.13), at + Vector2(-0.46, -0.20), at + Vector2(-0.12, -0.27), at + Vector2(0.10, -0.33)]), tone)
+		s.ellipse(at + Vector2(0.20, -0.31), 0.075, 0.07, tone, Color.TRANSPARENT, 0.0, 12)
+		s.poly(PackedVector2Array([at + Vector2(0.25, -0.34), at + Vector2(0.35, -0.30), at + Vector2(0.25, -0.28)]), tone)
+		# The wing is drawn raised. The shader beats it or folds it.
 		var from: int = s._v.size()
-		s.poly(PackedVector2Array([at + Vector2(0.10, -0.24), at + Vector2(-0.10, -0.20), at + Vector2(-0.40, -0.20), at + Vector2(-0.20, -0.32)]), Color(id, 0, 0))
+		s.poly(PackedVector2Array([at + Vector2(0.12, -0.24), at + Vector2(-0.14, -0.22), at + Vector2(-0.30, -0.80), at + Vector2(-0.16, -0.74)]), tone)
 		for i: int in range(from, s._v.size()):
 			var c: Color = s._c[i]
-			c.g = clampf((at.x + 0.08 - s._v[i].x) * 2.6, 0.0, 1.0)
+			c.g = clampf((-0.24 - s._v[i].y) / 0.56, 0.0, 1.0)
 			s._c[i] = c
 	return s.build()
 

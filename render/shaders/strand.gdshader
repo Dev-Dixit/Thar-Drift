@@ -44,7 +44,8 @@ void vertex() {
 		int id = int(UV.x - 0.5);
 		a = ribbon(id, t - 0.01);
 		b = ribbon(id, t + 0.01);
-		half_width = 0.115 * min(grow[id], 1.0) * (1.0 - 0.55 * t * t);
+		half_width = 0.115 * min(grow[id], 1.0) * (1.0 - 0.55 * t * t)
+			* smoothstep(-0.03, 0.14, t) * smoothstep(1.02, 0.86, t);
 	}
 	vec2 dir = b - a;
 	dir = length(dir) > 0.00001 ? normalize(dir) : vec2(1.0, 0.0);

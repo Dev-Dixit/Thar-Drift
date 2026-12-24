@@ -10,6 +10,8 @@ const RIBBON_COLORS: PackedColorArray = [
 ]
 
 var kite_at: Vector2 = Vector2(-4, -4)
+## The kite stays below this height, so it never hides behind the numbers.
+var ceiling: float = -100000.0
 var _velocity: Vector2 = Vector2.ZERO
 var _turn: float = 0.0
 var _string: PackedVector2Array = PackedVector2Array()
@@ -170,6 +172,7 @@ func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int
 		goal = at + Vector2(-2.6, -3.2)
 	var gust: float = 0.35 + 0.65 * wind
 	goal += Vector2(sin(_clock * 1.3) * 0.35 + sin(_clock * 3.1) * 0.12, sin(_clock * 1.9 + 1.0) * 0.30 + sin(_clock * 4.3) * 0.10) * gust
+	goal.y = maxf(goal.y, ceiling)
 	# The kite rides in moving air, so follow the rider's speed plus a spring.
 	var carry: Vector2 = Vector2(rider.vx, rider.vy)
 	if rider.state == RiderSim.State.SIT or rider.state == RiderSim.State.CRASH:
@@ -206,6 +209,10 @@ func _step_chains(hand: Vector2, wind: float) -> void:
 	var blow: Vector2 = Vector2(-0.012 - 0.006 * wind, 0.005 + 0.004 * sin(_clock * 4.0))
 	blow.y += 0.012 * sin(_clock * 6.5)
 	_chain(_tail, _tail_old, blow, 0.24)
+	# The tail stays clear of the numbers as well, but keeps waving.
+	for i: int in range(1, POINTS):
+		var limit: float = ceiling + 0.1 + 0.30 * sin(_clock * 7.0 - float(i) * 0.55) + 0.05 * float(i)
+		_tail[i].y += maxf(limit - _tail[i].y, 0.0) * 0.4
 	_tail[0] = root
 
 
@@ -236,6 +243,8 @@ func _show(dt: float, ribbons: int, charge: float) -> void:
 	var a: Vector2 = _tail[4]
 	var b: Vector2 = _tail[13]
 	var flow: Vector2 = (b - a).normalized()
+	# Ribbons are up to 1.75 m long and must not reach the numbers either.
+	flow.y = maxf(flow.y, clampf((ceiling - 0.4 - a.y) / 1.75, -1.0, 0.0))
 	_string_material.set_shader_parameter("points", _string)
 	_tail_material.set_shader_parameter("points", _tail)
 	_tail_material.set_shader_parameter("grow", _grow)

@@ -42,7 +42,7 @@ var _elements: ElementView = ElementView.new()
 var _roadside: Roadside = Roadside.new()
 var _flock: Flock = Flock.new()
 var _chaser: ChaserView = ChaserView.new()
-var _dust: Puffs = Puffs.new(5.0, 2.2, 2.6, 0.0, 0.25)
+var _dust: Puffs = Puffs.new(5.0, 2.2, 2.6, 0.0, 1.0)
 var _bits: Puffs = Puffs.new(13.0, 1.0, 0.7, 1.0, 0.7)
 var _halo: MeshInstance2D = MeshInstance2D.new()
 var _flowers: MultiMeshInstance2D = MultiMeshInstance2D.new()
@@ -72,7 +72,7 @@ func _init(tuning: Tuning) -> void:
 	var light: Shape = Shape.new()
 	light.glow(Vector2.ZERO, 4.6, Color(1.0, 0.80, 0.56, 0.34))
 	_halo.mesh = light.build()
-	for node: Node2D in [_roadside, _elements, _halo, _ground, _elements.front, _flock, _chaser, _flowers, kite_view, rider_view, _dust, _bits]:
+	for node: Node2D in [_roadside, _elements, _halo, _ground, _elements.front, _flock, _chaser, _flowers, _dust, kite_view, rider_view, _bits]:
 		_world.add_child(node)
 	add_child(_weather.sand)
 	add_child(_weather.rain)
@@ -165,6 +165,7 @@ func update(dt: float, alpha: float) -> void:
 	_chaser.update(dt, run.chaser, alpha, run.terrain)
 	_show_flowers(left, right)
 	rider_view.update(dt, rider, at, angle, held)
+	kite_view.ceiling = camera.top() + camera.height() * 0.25 if camera.title < 0.5 else -100000.0
 	kite_view.update(dt, rider, rider_view.hand, at, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
 	_halo.position = at + Vector2(0, -0.9)
 	_trail(dt, rider, at)
@@ -219,7 +220,7 @@ func _paint(now: bool) -> void:
 	var light: Color = Palette.blend(near, c[Palette.SUN], 0.20)
 	_ground.paint(near, light, near.darkened(0.34))
 	_elements.paint(near)
-	_dust_color = Palette.blend(near, c[Palette.HORIZON], 0.55)
+	_dust_color = Palette.blend(near, c[Palette.HORIZON], 0.62)
 	var tint: Color = c[Palette.LIGHT]
 	var rider: Color = c[Palette.RIDER]
 	RenderingServer.global_shader_parameter_set("g_light", Vector4(tint.r, tint.g, tint.b, 1.0))
@@ -227,7 +228,7 @@ func _paint(now: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_rider", Vector4(rider.r, rider.g, rider.b, palette.lift))
 	RenderingServer.global_shader_parameter_set("g_lamp", clampf(palette.lamp + 0.5 * a.storm, 0.0, 1.0))
 	RenderingServer.global_shader_parameter_set("g_wind", 0.25 + 0.75 * a.wind)
-	_halo.modulate.a = clampf(palette.lift * 2.4, 0.0, 1.0)
+	_halo.modulate.a = clampf(palette.lift * 4.0, 0.0, 1.0)
 	_sky_material.set_shader_parameter("top", c[Palette.TOP])
 	_sky_material.set_shader_parameter("horizon", horizon)
 	_sky_material.set_shader_parameter("sun", c[Palette.SUN])
