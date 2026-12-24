@@ -1,0 +1,96 @@
+class_name WeatherView
+extends RefCounted
+## Screen-wide weather: dust behind and in front, blowing sand and rain.
+
+const STREAKS: int = 170
+
+var back: MeshInstance2D = MeshInstance2D.new()
+var front: MeshInstance2D = MeshInstance2D.new()
+var sand: MeshInstance2D = MeshInstance2D.new()
+var rain: MeshInstance2D = MeshInstance2D.new()
+var flash: float = 0.0
+var _flash_wait: float = 6.0
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
+
+func _init(quad: ArrayMesh) -> void:
+	_rng.seed = 5
+	for node: MeshInstance2D in [back, front]:
+		node.mesh = quad
+		node.material = _material("veil")
+	var drops: ArrayMesh = _streak_mesh()
+	for node: MeshInstance2D in [sand, rain]:
+		node.mesh = drops
+		node.material = _material("streaks")
+
+
+static func _material(file: String) -> ShaderMaterial:
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://render/shaders/%s.gdshader" % file)
+	return m
+
+
+func _streak_mesh() -> ArrayMesh:
+	var v: PackedVector2Array = PackedVector2Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+	var c: PackedColorArray = PackedColorArray()
+	var index: PackedInt32Array = PackedInt32Array()
+	for i: int in STREAKS:
+		var tone: Color = Color(_rng.randf(), _rng.randf(), _rng.randf(), float(i) / float(STREAKS))
+		for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			v.append(corner * 0.5)
+			uv.append(corner)
+			c.append(tone)
+		var b: int = i * 4
+		index.append_array(PackedInt32Array([b, b + 1, b + 2, b, b + 2, b + 3]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_COLOR] = c
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func set_time(seconds: float) -> void:
+	_flash_wait = seconds
+
+
+func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shift: Vector2, colors: PackedColorArray, calm_light: bool) -> void:
+	var dust: Color = Palette.DUST.lerp(colors[Palette.HORIZON], 0.45)
+	var aspect: float = screen.x / screen.y
+	for node: MeshInstance2D in [back, front]:
+		var m: ShaderMaterial = node.material
+		node.scale = screen
+		var strength: float = ambience.storm * (0.46 if node == back else 0.16) + ambience.wind * (0.05 if node == back else 0.0)
+		node.visible = strength > 0.004
+		m.set_shader_parameter("strength", strength)
+		m.set_shader_parameter("color", dust)
+		m.set_shader_parameter("aspect", aspect)
+		m.set_shader_parameter("scroll", shift.x * 0.0016)
+	var blow: float = clampf(ambience.wind * 0.42 + ambience.storm * 0.58, 0.0, 1.0)
+	sand.visible = blow > 0.02
+	var s: ShaderMaterial = sand.material
+	s.set_shader_parameter("area", screen)
+	s.set_shader_parameter("amount", blow)
+	s.set_shader_parameter("shift", shift)
+	s.set_shader_parameter("velocity", Vector2(-620.0 - 420.0 * ambience.storm, 70.0) * screen.y / 720.0)
+	s.set_shader_parameter("streak", Vector2(70.0 + rider.speed * 2.2 + 50.0 * ambience.storm, 4.2) * screen.y / 720.0)
+	s.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#FFE3B5"), 0.4), 0.26))
+	rain.visible = ambience.rain > 0.02
+	var r: ShaderMaterial = rain.material
+	r.set_shader_parameter("area", screen)
+	r.set_shader_parameter("amount", ambience.rain)
+	r.set_shader_parameter("shift", shift)
+	r.set_shader_parameter("velocity", Vector2(-260.0, 1250.0) * screen.y / 720.0)
+	r.set_shader_parameter("streak", Vector2(46.0, 2.2) * screen.y / 720.0)
+	r.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#DCE9F5"), 0.7), 0.40))
+	# Distant lightning: a soft glow in the clouds, never a hard flash.
+	flash = maxf(flash - dt * 1.6, 0.0)
+	if ambience.rain > 0.6 and not calm_light:
+		_flash_wait -= dt
+		if _flash_wait <= 0.0:
+			_flash_wait = _rng.randf_range(5.0, 11.0)
+			flash = 1.0

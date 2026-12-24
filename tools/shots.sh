@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Saves every picture of section 12 to shots/. Usage: bash tools/shots.sh [name ...]
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mkdir -p shots build
+PARTS=${SHOT_PARTS:-3}
+ONLY=""; [ $# -gt 0 ] && { ONLY="--only=$(IFS=,; echo "$*")"; PARTS=1; } || rm -f shots/*.png
+for p in $(seq 0 $((PARTS - 1))); do
+  LP_NUM_THREADS=2 timeout 420 xvfb-run -a -s "-screen 0 2000x1300x24" godot --audio-driver Dummy --path . --resolution 1600x720 \
+    -s tests/shots.gd -- --part=$p --parts=$PARTS $ONLY >build/shots_$p.log 2>&1 &
+done
+wait
+cat build/shots_*.log | grep -E "ERROR|SHOTS|at: " | head -40
+EXPECTED="loading title run_start strip_start time_dawn time_day time_golden time_dusk time_night region_dunes region_fort region_gardens rope wall awning ravine water glide combo zoom_kite sandstorm rain chaser crash game_4x3 title_4x3 game_21x9 title_21x9 pause results goals riders workshop settings strip_jump strip_flip zoom_dune zoom_rider"
+[ $# -gt 0 ] && EXPECTED="$*"
+missing=0; total=0
+for n in $EXPECTED; do total=$((total + 1)); [ -s "shots/$n.png" ] || { echo "missing $n"; missing=$((missing + 1)); }; done
+if [ $missing = 0 ] && ! cat build/shots_*.log | grep -qE "ERROR|SHOTS WARNING"; then
+  echo "PASS screenshots | $total pictures saved to shots/"
+else
+  echo "FAIL screenshots | $missing of $total missing or errors printed"; exit 1
+fi

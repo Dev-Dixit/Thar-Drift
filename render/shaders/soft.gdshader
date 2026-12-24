@@ -1,0 +1,31 @@
+shader_type canvas_item;
+#include "common.gdshaderinc"
+// Props: tinted by the light of the day, softened by distance haze.
+uniform float haze = 0.0;
+uniform vec4 tint = vec4(1.0);
+uniform float flat_tint = 0.0;
+varying float v_tag;
+
+void vertex() {
+	vec2 tags = edge_tags(UV);
+	v_tag = tags.x;
+	float px = pixel_size(MODEL_MATRIX, CANVAS_MATRIX);
+	vec2 world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	float gust = sin(g_time * 2.1 + world.x * 0.35) + 0.5 * sin(g_time * 5.3 + world.x * 1.7 + world.y);
+	VERTEX.x += tags.y * 0.03 * (gust + 1.2) * (0.25 + g_wind);
+	VERTEX.y += tags.y * 0.012 * gust * (0.25 + g_wind);
+	VERTEX += edge_dir(UV) * EDGE_PIXELS * px;
+}
+
+void fragment() {
+	vec4 c = COLOR;
+	vec3 lit = mix(c.rgb * g_light.rgb, c.rgb * tint.rgb, flat_tint);
+	lit = mix(lit, g_haze.rgb, haze);
+	if (v_tag > 1.5) {
+		lit = c.rgb;
+		c.a *= g_lamp;
+	} else if (v_tag > 0.5) {
+		lit = mix(lit, c.rgb, g_lamp);
+	}
+	COLOR = vec4(lit, c.a);
+}

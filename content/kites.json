@@ -1,0 +1,10 @@
+{
+  "kites": [
+    {"id": "patang", "name": "Patang", "price": 0, "a": "#D8433F", "b": "#FCEBCB", "c": "#F4A02C", "design": "diamond"},
+    {"id": "peacock", "name": "Peacock", "price": 250, "a": "#17747A", "b": "#7BC4A4", "c": "#F4C542", "design": "feather"},
+    {"id": "sunrise", "name": "Sunrise", "price": 400, "a": "#F08A3C", "b": "#FFD27A", "c": "#C63D4C", "design": "rays"},
+    {"id": "nightjar", "name": "Nightjar", "price": 600, "a": "#3B4680", "b": "#C9D3F2", "c": "#E46F86", "design": "bird"},
+    {"id": "mirror", "name": "Mirrorwork", "price": 900, "a": "#A62F63", "b": "#FCEBCB", "c": "#2B9C95", "design": "mirrors"},
+    {"id": "lotus", "name": "Lotus", "price": 1300, "a": "#F2A3B3", "b": "#FFF3E6", "c": "#5E9B76", "design": "lotus"}
+  ]
+}

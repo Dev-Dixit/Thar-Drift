@@ -91,7 +91,7 @@ static func describe(mask: int) -> String:
 	]
 	var parts: PackedStringArray = PackedStringArray()
 	for i: int in range(NAMES.size() - 1, -1, -1):
-		if mask & (1 << i) == 0 or parts.size() >= 3:
+		if mask & (1 << i) == 0 or parts.size() >= 2:
 			continue
 		if i == Trick.FLIP and mask & ((1 << Trick.DOUBLE) | (1 << Trick.TRIPLE)) != 0:
 			continue

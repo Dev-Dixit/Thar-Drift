@@ -14,6 +14,8 @@ var aspect: float = 1600.0 / 720.0
 ## 1 on the title, 0 during a run.
 var title: float = 0.0
 var reduced_motion: bool = false
+## 1 while the guard is behind her: she moves towards the middle so he shows.
+var chase: float = 0.0
 var goal_width: float = 40.0
 var goal_y: float = 0.0
 var _width_v: float = 0.0
@@ -51,7 +53,7 @@ func bottom() -> float:
 
 ## Works out where the camera wants to be, for a rider at this place and speed.
 func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
-	var lead: float = 1.0 - _tuning.cam_rider_x
+	var lead: float = 1.0 - _rider_at()
 	var fast: float = smoothstep(15.0, _tuning.speed_max, vx)
 	var wide: float = lerpf(_tuning.cam_width_min, _tuning.cam_width_max, fast)
 	var ground: float = terrain.y_at(rx)
@@ -71,7 +73,9 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	wide = maxf(wide, need)
 	goal_width = lerpf(wide, _tuning.cam_width_rest, title)
 	var tall: float = goal_width / aspect
-	var calm_y: float = lerpf(ry - 1.2, middle, 0.45)
+	# Rest with the lowest needed sand near the bottom: more sky, less ground.
+	var calm_y: float = maxf(low - tall * 0.33, minf(ry - tall * 0.16, middle))
+	calm_y = minf(calm_y, ry - tall * 0.02)
 	var y_low: float = low - tall * 0.45
 	var y_high: float = high + tall * 0.45
 	goal_y = clampf(calm_y, minf(y_low, y_high), maxf(y_low, y_high)) if y_low <= y_high else (low + high) * 0.5
@@ -105,6 +109,15 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	_place(rx, ry)
 
 
+func follow_chase(dt: float, active: bool) -> void:
+	chase = move_toward(chase, 1.0 if active else 0.0, dt * 0.8)
+
+
+func _rider_at() -> float:
+	var at: float = lerpf(_tuning.cam_rider_x, 0.37, chase * chase * (3.0 - 2.0 * chase))
+	return lerpf(at, 0.34, title)
+
+
 func landing(force: float) -> void:
 	if not reduced_motion:
 		_dip_v += clampf(force * 0.28, 0.0, 4.5)
@@ -116,7 +129,7 @@ func crash() -> void:
 
 
 func _place(rx: float, ry: float) -> void:
-	var at: float = lerpf(_tuning.cam_rider_x, 0.34, title)
+	var at: float = _rider_at()
 	x = rx + width * (0.5 - at)
 	y = ry + _offset + _dip
 	# Whatever happens the rider and her head stay inside the picture.

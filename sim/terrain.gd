@@ -19,6 +19,8 @@ static var _piece_cache: Array = []
 
 var seed_value: int = 0
 var elements: Array[Element] = []
+## Set by the debug panel to stay in one region, otherwise -1.
+var only_region: int = -1
 var generated_to: int = START_X
 var _tuning: Tuning
 var _y: PackedFloat64Array = PackedFloat64Array()
@@ -37,7 +39,8 @@ var _region_kinds: PackedInt32Array = PackedInt32Array([0])
 var _region_end: float = 0.0
 
 
-func _init(seed_in: int, tuning: Tuning) -> void:
+func _init(seed_in: int, tuning: Tuning, only: int = -1) -> void:
+	only_region = only
 	seed_value = seed_in
 	_tuning = tuning
 	_y.resize(RING)
@@ -50,6 +53,9 @@ func _init(seed_in: int, tuning: Tuning) -> void:
 	_region_end = _rng_region.randf_range(560.0, 760.0)
 	if _piece_cache.is_empty():
 		_piece_cache = Content.read(PIECES_PATH)["pieces"]
+	if only_region >= 0:
+		_region_kinds[0] = only_region
+		_region_end = 1.0e12
 	_y[START_X & MASK] = 0.0
 	_s[START_X & MASK] = 0.06
 	_opening()
@@ -305,7 +311,10 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 			var e: Element = _new_element(Element.Kind.WALL, at, start + float(item["to"]) * stretch)
 			e.h = item["h"]
 		"awning":
-			var e: Element = _new_element(Element.Kind.AWNING, at, at + float(item["w"]))
+			var spot: float = _awning_spot(start + float(item["from"]) * stretch, item["h"]) if item.has("from") else _next_awning_spot(start, item["h"])
+			if spot < 0.0:
+				return
+			var e: Element = _new_element(Element.Kind.AWNING, spot - float(item["w"]) * 0.5, spot + float(item["w"]) * 0.5)
 			e.h = item["h"]
 			e.y0 -= e.h + 0.35
 			e.y1 -= e.h
@@ -372,6 +381,40 @@ func _add_flowers_arc(at: float) -> void:
 		points.append(Vector2(px, py - 0.9))
 		t += 0.115
 	_finish_flowers(points)
+
+
+## Where a jump made at x comes down to this height above the ground.
+func _awning_spot(at: float, height: float) -> float:
+	var v: float = _speeds[floori(at) & MASK]
+	var slope: float = slope_at(at)
+	var inv: float = 1.0 / sqrt(1.0 + slope * slope)
+	var up: Vector2 = Vector2(slope * inv, -inv).lerp(Vector2.UP, _tuning.jump_up_blend).normalized()
+	return _come_down(at, y_at(at), v * inv + up.x * _tuning.jump_velocity, v * slope * inv + up.y * _tuning.jump_velocity, height)
+
+
+## Where a bounce from the awning placed just before comes down again.
+func _next_awning_spot(start: float, height: float) -> float:
+	for i: int in range(elements.size() - 1, -1, -1):
+		var e: Element = elements[i]
+		if e.x0 < start:
+			break
+		if e.kind == Element.Kind.AWNING:
+			var x: float = (e.x0 + e.x1) * 0.5
+			var spot: float = _come_down(x, e.awning_y(x), _speeds[floori(x) & MASK], -_tuning.awning_bounce, height)
+			return spot if spot > e.x1 + 8.0 else -1.0
+	return -1.0
+
+
+func _come_down(x: float, y: float, vx: float, vy: float, height: float) -> float:
+	var t: float = 0.0
+	while t < 3.0:
+		t += 0.02
+		var px: float = x + vx * t
+		if px > float(generated_to) - 8.0:
+			return -1.0
+		if vy + _tuning.gravity * t > 2.0 and y + vy * t + 0.5 * _tuning.gravity * t * t > y_at(px) - height:
+			return px
+	return -1.0
 
 
 func _add_flowers_along(line: Element) -> void:

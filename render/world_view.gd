@@ -1,0 +1,321 @@
+class_name WorldView
+extends Node2D
+## The whole picture of a run. Reads the simulation and never changes it.
+
+const LAYERS: Array[Dictionary] = [
+	{"follow": 0.016, "base": 0.505, "tilt": 0.0, "size": 1.25, "wave": 13.0, "phase": 0.3, "slot": 44.0, "props": 0.42,
+		"kinds": [["", "fort", ""], ["fort", "", "fort"], ["", "fort", "pavilion"]]},
+	{"follow": 0.035, "base": 0.540, "tilt": 0.004, "size": 1.6, "wave": 17.0, "phase": 1.7, "slot": 40.0, "props": 0.40,
+		"kinds": [["caravan", "", "kites"], ["fort", "kites", "caravan"], ["kites", "tree", "pavilion"]]},
+	{"follow": 0.075, "base": 0.585, "tilt": 0.010, "size": 1.9, "wave": 21.0, "phase": 2.9, "slot": 34.0, "props": 0.55,
+		"kinds": [["kites", "", "caravan", ""], ["fort", "kites", "pavilion"], ["pavilion", "tree", "tree"]]},
+	{"follow": 0.14, "base": 0.640, "tilt": 0.020, "size": 2.3, "wave": 25.0, "phase": 4.1, "slot": 31.0, "props": 0.68,
+		"kinds": [["", "tree", "", "pavilion"], ["pavilion", "", "fort", "tree"], ["tree", "pavilion", "tree"]]},
+	{"follow": 0.25, "base": 0.715, "tilt": 0.036, "size": 2.7, "wave": 30.0, "phase": 5.3, "slot": 30.0, "props": 0.86,
+		"kinds": [["tree0", "", "", "", ""], ["", "pavilion", "", "", "tree0"], ["tree0", "", "", "pavilion", ""]]},
+	{"follow": 0.43, "base": 0.815, "tilt": 0.055, "size": 3.0, "wave": 37.0, "phase": 0.9, "slot": 33.0, "props": 1.05,
+		"kinds": [["", "", "tree0", "", "", ""], ["", "", "", "tree0", "", ""], ["tree0", "", "", "", "tree0", ""]]},
+]
+const LAYER_UNITS: float = 20.0
+
+var palette: Palette = Palette.new()
+var camera: CameraRig
+var run: RunSim
+var held: bool = false
+var reduced_motion: bool = false
+var rider_view: RiderView = RiderView.new()
+var kite_view: KiteView = KiteView.new()
+## Counts frames so slow things can take turns.
+var _frame: int = 0
+var _time: float = 0.0
+var _trend_y: float = 0.0
+var _last_x: float = 0.0
+var _drift: float = 0.0
+var _spray: float = 0.0
+var _shift: Vector2 = Vector2.ZERO
+var _sky: MeshInstance2D = MeshInstance2D.new()
+var _sky_material: ShaderMaterial = ShaderMaterial.new()
+var _layers: Array[DuneLayer] = []
+var _world: Node2D = Node2D.new()
+var _ground: GroundView = GroundView.new()
+var _elements: ElementView = ElementView.new()
+var _roadside: Roadside = Roadside.new()
+var _flock: Flock = Flock.new()
+var _chaser: ChaserView = ChaserView.new()
+var _dust: Puffs = Puffs.new(5.0, 2.2, 2.6, 0.0, 0.25)
+var _bits: Puffs = Puffs.new(13.0, 1.0, 0.7, 1.0, 0.7)
+var _halo: MeshInstance2D = MeshInstance2D.new()
+var _flowers: MultiMeshInstance2D = MultiMeshInstance2D.new()
+var _flower_keys: PackedInt32Array = PackedInt32Array()
+var _weather: WeatherView
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _dust_color: Color = Color.WHITE
+
+const MAX_FLOWERS: int = 72
+
+
+func _init(tuning: Tuning) -> void:
+	camera = CameraRig.new(tuning)
+	var quad: ArrayMesh = _unit_quad()
+	_sky.mesh = quad
+	_sky_material.shader = load("res://render/shaders/sky.gdshader")
+	_sky.material = _sky_material
+	add_child(_sky)
+	for config: Dictionary in LAYERS:
+		var layer: DuneLayer = DuneLayer.new(config)
+		_layers.append(layer)
+		add_child(layer)
+	_weather = WeatherView.new(quad)
+	add_child(_weather.back)
+	add_child(_world)
+	_make_flowers()
+	var light: Shape = Shape.new()
+	light.glow(Vector2.ZERO, 4.6, Color(1.0, 0.80, 0.56, 0.34))
+	_halo.mesh = light.build()
+	for node: Node2D in [_roadside, _elements, _halo, _ground, _elements.front, _flock, _chaser, _flowers, kite_view, rider_view, _dust, _bits]:
+		_world.add_child(node)
+	add_child(_weather.sand)
+	add_child(_weather.rain)
+	add_child(_weather.front)
+
+
+func _ready() -> void:
+	for node: CanvasItem in [_weather.sand, _weather.rain, _flowers]:
+		Shape.never_cull(node)
+
+
+static func _unit_quad() -> ArrayMesh:
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arrays[Mesh.ARRAY_TEX_UV] = arrays[Mesh.ARRAY_VERTEX]
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _make_flowers() -> void:
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_2D
+	mm.use_custom_data = true
+	mm.mesh = Props.marigold()
+	mm.instance_count = MAX_FLOWERS
+	mm.visible_instance_count = 0
+	_flowers.multimesh = mm
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://render/shaders/flower.gdshader")
+	_flowers.material = m
+
+
+## Shows a new run. The camera jumps there, so hide this behind a fade.
+func show_run(next: RunSim, title: float) -> void:
+	run = next
+	camera.title = title
+	camera.reduced_motion = reduced_motion
+	camera.snap(run.terrain, run.rider.x, run.rider.y, run.rider.vx)
+	_trend_y = camera.y
+	_last_x = camera.x
+	_ground.forget()
+	_elements.forget()
+	_roadside.forget()
+	_flock.forget()
+	_dust.clear()
+	_bits.clear()
+	for layer: DuneLayer in _layers:
+		layer.forget()
+	_ground.update(run.terrain, camera.left(), camera.right() + 60.0, true)
+	for i: int in 8:
+		_roadside.update(run.terrain, camera.left())
+		_elements.update(run.terrain, camera.left(), camera.right(), run.tuning.rope_sag)
+	_flower_keys = PackedInt32Array([-1])
+	kite_view.snap(Vector2(run.rider.x, run.rider.y))
+	_paint(true)
+
+
+## Draws one frame. alpha is how far we are between two simulation steps.
+func update(dt: float, alpha: float) -> void:
+	_frame += 1
+	_time += dt
+	RenderingServer.global_shader_parameter_set("g_time", _time)
+	var rider: RiderSim = run.rider
+	var at: Vector2 = Vector2(lerpf(rider.prev_x, rider.x, alpha), lerpf(rider.prev_y, rider.y, alpha))
+	var angle: float = lerp_angle(rider.prev_angle, rider.angle, alpha)
+	var screen: Vector2 = get_viewport_rect().size
+	camera.aspect = screen.x / screen.y
+	camera.follow_chase(dt, run.chaser.state == ChaserSim.State.CHASE)
+	if rider.state == RiderSim.State.CRASH and rider.fall == RiderSim.Fall.RAVINE:
+		camera.update(dt, run.terrain, at.x, minf(at.y, run.terrain.y_at(at.x) + 2.0), 0.0)
+	else:
+		camera.update(dt, run.terrain, at.x, at.y, rider.vx)
+	var unit: float = screen.x / camera.width
+	_world.scale = Vector2(unit, unit)
+	_world.position = screen * 0.5 - Vector2(camera.x, camera.y) * unit
+	_place_layers(dt, screen)
+	_paint(false)
+	_react(at)
+	var left: float = camera.left()
+	var right: float = camera.right()
+	_ground.track(at.x, rider.state == RiderSim.State.GROUND and not rider.on_water)
+	_ground.push_tracks(_world.position.x, unit)
+	_ground.update(run.terrain, left, right, false)
+	_elements.update(run.terrain, left, right, run.tuning.rope_sag)
+	_roadside.update(run.terrain, left)
+	_flock.update(dt, run.terrain, at, palette.colors[Palette.NEAR])
+	_chaser.update(dt, run.chaser, alpha, run.terrain)
+	_show_flowers(left, right)
+	rider_view.update(dt, rider, at, angle, held)
+	kite_view.update(dt, rider, rider_view.hand, at, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
+	_halo.position = at + Vector2(0, -0.9)
+	_trail(dt, rider, at)
+	_dust.set_unit(unit)
+	_bits.set_unit(unit)
+	_weather.update(dt, screen, run.ambience, rider, _shift, palette.colors, reduced_motion)
+	_sky.scale = screen
+	_sky_material.set_shader_parameter("aspect", camera.aspect)
+	_sky_material.set_shader_parameter("flash", _weather.flash * _weather.flash)
+
+
+func _place_layers(dt: float, screen: Vector2) -> void:
+	_drift += dt
+	_trend_y = lerpf(_trend_y, camera.y, 1.0 - exp(-1.1 * dt))
+	var moved: float = camera.x - _last_x
+	_last_x = camera.x
+	_shift.x = fposmod(_shift.x + moved * 12.0, 1.0e5)
+	var bounce: float = clampf(_trend_y - camera.y, -9.0, 9.0) * screen.y / LAYER_UNITS
+	# When the view widens, near layers shrink a little more than far ones.
+	var zoom: float = 46.0 / camera.width
+	var region: int = run.terrain.region_at(camera.right() + 20.0)
+	for layer: DuneLayer in _layers:
+		var unit: float = screen.y / LAYER_UNITS * lerpf(1.0, zoom, layer.follow * 0.8)
+		layer.place(screen, unit, camera.x * layer.follow, bounce * layer.follow, region, run.seed_value, _drift)
+	_sky_material.set_shader_parameter("drift", fposmod(_drift * 0.004 + camera.x * 0.00012, 360.0))
+
+
+## Colours change slowly, so they are refreshed every third frame.
+func _paint(now: bool) -> void:
+	if not now and _frame % 3 != 0:
+		return
+	var a: Ambience = run.ambience
+	var x: float = run.rider.x + 12.0
+	palette.update(a.day_time, a.storm, a.rain, run.terrain.region_weight(x, 1), run.terrain.region_weight(x, 2))
+	var c: PackedColorArray = palette.colors
+	var horizon: Color = c[Palette.HORIZON]
+	var tones: Array[Color] = [
+		Palette.blend(horizon, c[Palette.FAR], 0.45),
+		Palette.blend(horizon, c[Palette.FAR], 0.85),
+		Palette.blend(c[Palette.FAR], c[Palette.MID], 0.30),
+		Palette.blend(c[Palette.FAR], c[Palette.MID], 0.70),
+		Palette.blend(c[Palette.MID], c[Palette.NEAR], 0.06),
+		Palette.blend(c[Palette.MID], c[Palette.NEAR], 0.42),
+	]
+	for i: int in _layers.size():
+		var deeper: Color = tones[i + 1] if i < 5 else c[Palette.NEAR]
+		var shade: Color = Palette.blend(tones[i], deeper, 0.85)
+		var mist: Color = tones[i].lerp(horizon, 0.50 - 0.05 * float(i))
+		mist.a = 0.85
+		_layers[i].paint(tones[i], shade, mist, Palette.blend(tones[i], deeper, 0.62 - 0.07 * float(i)))
+	var near: Color = c[Palette.NEAR]
+	var light: Color = Palette.blend(near, c[Palette.SUN], 0.20)
+	_ground.paint(near, light, near.darkened(0.34))
+	_elements.paint(near)
+	_dust_color = Palette.blend(near, c[Palette.HORIZON], 0.55)
+	var tint: Color = c[Palette.LIGHT]
+	var rider: Color = c[Palette.RIDER]
+	RenderingServer.global_shader_parameter_set("g_light", Vector4(tint.r, tint.g, tint.b, 1.0))
+	RenderingServer.global_shader_parameter_set("g_haze", Vector4(tones[3].r, tones[3].g, tones[3].b, 1.0))
+	RenderingServer.global_shader_parameter_set("g_rider", Vector4(rider.r, rider.g, rider.b, palette.lift))
+	RenderingServer.global_shader_parameter_set("g_lamp", clampf(palette.lamp + 0.5 * a.storm, 0.0, 1.0))
+	RenderingServer.global_shader_parameter_set("g_wind", 0.25 + 0.75 * a.wind)
+	_halo.modulate.a = clampf(palette.lift * 2.4, 0.0, 1.0)
+	_sky_material.set_shader_parameter("top", c[Palette.TOP])
+	_sky_material.set_shader_parameter("horizon", horizon)
+	_sky_material.set_shader_parameter("sun", c[Palette.SUN])
+	_sky_material.set_shader_parameter("stars", palette.stars)
+	_sky_material.set_shader_parameter("cover", clampf(a.rain * 0.8 + a.storm * 0.4, 0.0, 0.9))
+	var up: float = (a.day_time - 0.215) / 0.61
+	_sky_material.set_shader_parameter("sun_at", Vector2(0.86 - 0.30 * up, 0.60 - 0.42 * sin(clampf(up, -0.2, 1.2) * PI)))
+	var night: float = fposmod(a.day_time - 0.80, 1.0) / 0.42
+	_sky_material.set_shader_parameter("moon_at", Vector2(0.80 - 0.16 * night, 0.52 - 0.36 * sin(clampf(night, 0.0, 1.0) * PI)))
+
+
+func _show_flowers(left: float, right: float) -> void:
+	# Rebuild the list only when a line arrives, leaves or loses a flower.
+	var key: int = run.stats.flowers
+	for e: Element in run.terrain.elements:
+		if e.kind == Element.Kind.FLOWERS and e.x1 > left - 2.0 and e.x0 < right + 6.0:
+			key = key * 31 + e.id
+	if _flower_keys[0] == key:
+		return
+	_flower_keys[0] = key
+	var n: int = 0
+	var mm: MultiMesh = _flowers.multimesh
+	for e: Element in run.terrain.elements:
+		if e.kind != Element.Kind.FLOWERS or e.x1 < left - 2.0 or e.x0 > right + 6.0:
+			continue
+		for i: int in e.points.size():
+			if e.taken[i] != 0 or n >= MAX_FLOWERS:
+				continue
+			mm.set_instance_transform_2d(n, Transform2D(0.0, e.points[i]))
+			mm.set_instance_custom_data(n, Color(float(i) * 0.7, 0, 0, 0))
+			n += 1
+	mm.visible_instance_count = n
+
+
+## Sand, water and petals for the things that just happened.
+func _react(at: Vector2) -> void:
+	for i: int in run.events.count:
+		var value: float = run.events.values[i]
+		match run.events.types[i]:
+			SimEvents.Type.LAND, SimEvents.Type.LAND_CLEAN, SimEvents.Type.LAND_PERFECT:
+				rider_view.landed(value)
+				camera.landing(value)
+				_burst(at, int(clampf(value * 1.3, 4.0, 24.0)), clampf(value * 0.35, 1.5, 6.0))
+			SimEvents.Type.JUMP:
+				rider_view.hopped()
+				_burst(at, 7, 2.2)
+			SimEvents.Type.ROPE_ON, SimEvents.Type.AWNING:
+				rider_view.landed(8.0)
+			SimEvents.Type.FLOWER:
+				for k: int in 5:
+					_bits.emit(_time, at + Vector2(0.6, -1.0), Vector2(_rng.randf_range(-3, 5) + run.rider.vx * 0.55, _rng.randf_range(-5, 0)), _rng.randf_range(0.05, 0.10), 0.6, Color("#FFB43A"))
+			SimEvents.Type.POT, SimEvents.Type.ROCK_BREAK:
+				var tone: Color = Color("#C05A33") if run.events.types[i] == SimEvents.Type.POT else Color("#7C5247")
+				for k: int in 14:
+					_bits.emit(_time, at + Vector2(_rng.randf_range(0, 1), _rng.randf_range(-0.9, 0)), Vector2(_rng.randf_range(0, 9) + run.rider.vx * 0.6, _rng.randf_range(-9, -1)), _rng.randf_range(0.08, 0.20), 0.9, tone)
+				_burst(at, 10, 3.0)
+			SimEvents.Type.CRASH:
+				camera.crash()
+				_burst(at, 26, 5.0)
+
+
+func _burst(at: Vector2, amount: int, power: float) -> void:
+	for k: int in amount:
+		var side: float = _rng.randf_range(-1.0, 1.0)
+		_dust.emit(_time, at + Vector2(side * 0.5, -0.05), Vector2(side * power + run.rider.vx * 0.35, -_rng.randf_range(0.2, 1.0) * power), _rng.randf_range(0.14, 0.42), _rng.randf_range(0.5, 1.1), Color(_dust_color, 0.55))
+
+
+func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
+	if rider.state != RiderSim.State.GROUND and rider.state != RiderSim.State.WALL and not (rider.state == RiderSim.State.CRASH and absf(rider.vx) > 1.0):
+		return
+	_spray += dt * clampf((rider.speed - 5.0) * 2.4, 0.0, 62.0)
+	var tail: Vector2 = Vector2(-0.8, 0.0).rotated(rider.angle)
+	while _spray >= 1.0:
+		_spray -= 1.0
+		var lift: float = _rng.randf()
+		if rider.on_water:
+			_bits.emit(_time, at + tail * _rng.randf_range(-0.4, 1.0), Vector2(rider.vx * _rng.randf_range(0.3, 0.8), rider.vy * 0.5 - 2.0 - 5.0 * lift), _rng.randf_range(0.035, 0.085), 0.5, Color(0.80, 0.94, 0.92, 0.9))
+			continue
+		var power: float = 0.4 + rider.speed * 0.06
+		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.09 + 0.20 * lift, 0.35 + 0.65 * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
+
+
+## Draws every material once so nothing stutters the first time it is used.
+func warm_up() -> void:
+	for i: int in 3:
+		_dust.emit(_time, Vector2(camera.x, camera.y), Vector2.ZERO, 0.2, 0.2, Color.WHITE)
+		_bits.emit(_time, Vector2(camera.x, camera.y), Vector2.ZERO, 0.2, 0.2, Color.WHITE)
+	_flowers.multimesh.visible_instance_count = 1
+	for node: MeshInstance2D in [_weather.back, _weather.front, _weather.sand, _weather.rain]:
+		node.visible = true
+	_chaser.visible = true

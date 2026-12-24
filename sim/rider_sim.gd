@@ -670,7 +670,7 @@ func _step_crash(dt: float) -> void:
 		y = ground
 		vy = -vy * 0.3 if vy > 3.0 else 0.0
 		vx *= exp(-2.4 * dt)
-		var lying: float = atan(_terrain.slope_at(x)) + TAU * roundf((angle - 0.9) / TAU + 0.5)
+		var lying: float = atan(_terrain.slope_at(x)) + TAU * ceilf((angle - 0.5) / TAU)
 		spin = (lying - angle) * 7.0
 		if absf(vx) < 0.25:
 			vx = 0.0

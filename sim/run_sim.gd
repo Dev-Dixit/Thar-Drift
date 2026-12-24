@@ -22,10 +22,10 @@ var time: float = 0.0
 var over: bool = false
 
 
-func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3) -> void:
+func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3, only_region: int = -1) -> void:
 	seed_value = seed_in
 	tuning = tuning_in
-	terrain = Terrain.new(seed_in, tuning)
+	terrain = Terrain.new(seed_in, tuning, only_region)
 	terrain.ensure(GENERATE_AHEAD, 0.0)
 	tricks = Tricks.new(tuning, events, stats)
 	rider = RiderSim.new(tuning, terrain, events, tricks, stats)
