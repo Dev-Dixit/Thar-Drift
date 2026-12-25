@@ -25,3 +25,8 @@ Choices made while building, with the reason. Newest at the bottom.
 21. **A muted loop is stopped,** not played silently, to save battery.
 22. **The memory check compares the busiest moments of minute 2 and minute 12,** because sounding notes come and go. The limit stayed at 1 MB.
 23. **The flow check runs in a small window.** The cloud machine draws without a graphics card, and that slowness is not the game's.
+
+## Round 1 of the upgrade
+
+### Old checks that were replaced
+24. **Terrain bend:** still under 0.14 per metre, but up to 0.22 inside the marked lips. The upgrade (U1) allows this for lips only. The check for visible corners is unchanged and still covers the lips.

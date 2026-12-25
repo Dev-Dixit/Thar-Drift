@@ -8,6 +8,7 @@ func _initialize() -> void:
 	var tuning: Tuning = Tuning.load_default()
 	var camera: CameraRig = CameraRig.new(tuning)
 	var bend: float = 0.0
+	var lip_bend: float = 0.0
 	var joint: float = 0.0
 	var fall_low: float = 1.0
 	var fall_high: float = 0.0
@@ -42,17 +43,28 @@ func _initialize() -> void:
 				var after: float = (terrain.y_at(node + 0.01) - terrain.y_at(node)) / 0.01
 				joint = maxf(joint, absf(after - before))
 			var slope: float = terrain.grid_slope(x)
-			bend = maxf(bend, absf(slope - prev_slope))
+			if _on_lip(terrain, float(x)):
+				lip_bend = maxf(lip_bend, absf(slope - prev_slope))
+			else:
+				bend = maxf(bend, absf(slope - prev_slope))
 			prev_slope = slope
 		var fall: float = (terrain.y_at(float(LENGTH)) - y0) / float(LENGTH)
 		fall_low = minf(fall_low, fall)
 		fall_high = maxf(fall_high, fall)
 	var gap_time: float = gap / tuning.speed_max
-	report("terrain corners", bend < 0.14 and joint < 0.01, "sharpest bend %.3f per metre, largest corner %.4f" % [bend, joint])
+	report("terrain corners", bend < 0.14 and lip_bend <= 0.22 and joint < 0.01, "sharpest bend %.3f per metre, %.3f on a lip, largest corner %.4f" % [bend, lip_bend, joint])
 	report("terrain fall", fall_low >= 0.12 and fall_high <= 0.18, "average fall %.1f%% to %.1f%%" % [fall_low * 100.0, fall_high * 100.0])
 	report("terrain fairness", gap_time >= 0.9 and first >= 250.0 and hidden == 0 and unmarked == 0,
 		"%d obstacles, closest pair %.2f s at top speed, first at %d m, hidden %d" % [hazards, gap_time, int(first), hidden])
 	done()
+
+
+## Lips are the marked crests that throw her. Only they may bend more.
+func _on_lip(terrain: Terrain, x: float) -> bool:
+	for lip: Vector2 in terrain.lips:
+		if x >= lip.x and x <= lip.y:
+			return true
+	return false
 
 
 ## Counts screens on which this obstacle is not visible 1.2 s ahead at top speed.
