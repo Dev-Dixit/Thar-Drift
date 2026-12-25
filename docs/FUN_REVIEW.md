@@ -32,7 +32,7 @@ The strips are replays of button presses in the real game (`strip_*.png` in `sho
 | Moment, strip | Deciding | What could go wrong | Show a friend? |
 | :- | :- | :- | :- |
 | Breaking a rock, `strip_break` | Save the ribbons, or pay two and keep the line | With fewer than two the same rock ends the ride | Yes: bits fly and the tail of the kite gets shorter |
-| Sloppy landing, `strip_sloppy` | One more turn, or bank the points now | The points are saved but every ribbon is gone | A groan more than a cheer, and that is right |
+| Sloppy landing, `strip_sloppy` | One more turn, or bank the points now | The points of this jump, every ribbon and a lot of speed are gone, but she stays on the board | A groan more than a cheer, and that is right |
 | Lasso, `strip_lasso` | Hold the jump until the noose flies, or find a rope or roof | Jump too early and she is on the sand when it arrives, and it drags her back | Yes: the noose sails past, "Missed!" |
 | Short cut, `strip_shortcut` | Over the camel with a jump, or up on the rope | He rides slower than she does, so waiting is no answer | Yes: the camel ducks under her board |
 | Second rider, `strip_second` | Flip for speed with two camels behind her, or stay safe and slow | A bad landing in front of them ends the ride. The strip shows exactly that | Yes: two camels over the crest |
