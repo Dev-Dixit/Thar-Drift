@@ -17,3 +17,5 @@
 - [x] **U4** Kite fights and duels
 
 Round 1 is complete: version 1.1.0, all 18 checks pass, both builds are in `release/`. The review of every new moment is in `docs/FUN_REVIEW.md`. Round 2 (U5 to U7) has not been started.
+
+**Still missing:** the commits are not on GitHub yet. Every push to `claude/pensive-franklin-n0lr0k` is refused with 403, because the Claude GitHub App has no access to this repository. An owner has to install it at https://github.com/apps/claude/installations/select_target, then `git push -u origin claude/pensive-franklin-n0lr0k` finishes the round.
