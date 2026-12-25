@@ -140,8 +140,62 @@ func _debug() -> void:
 		if b.text in ["Copy values", "Ride seed", "Live"]:
 			await _touch(b, "debug " + b.text)
 			await wait(0.55)
+	_words_fit()
+	await _list_sliders()
 	await _touch(close, "debug close")
 	expect(not game.ui.debug.visible, "the debug panel does not close")
+
+
+## Every state of a panel button leaves room for its words.
+func _words_fit() -> void:
+	for b: Button in TouchCheck.buttons_in(game.ui.debug):
+		var words: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+		for state: String in ["normal", "hover", "pressed"]:
+			var room: float = b.size.x - b.get_theme_stylebox(state).get_minimum_size().x
+			expect(room >= words - 0.5, "debug %s is cut off when %s" % [b.text, state])
+
+
+## On a panel slider, up and down scrolls, sideways and a tap set the value.
+func _list_sliders() -> void:
+	var bar: SliderBar = game.ui.debug._sliders["speed_min"]
+	var list: ScrollContainer = game.ui.debug.find_children("*", "ScrollContainer", true, false)[0]
+	list.scroll_vertical = 0
+	await process_frame
+	var old: float = bar.value
+	var at: Vector2 = bar.get_global_rect().position + Vector2(bar.size.x * 0.2, bar.size.y * 0.5)
+	await _swipe(at, Vector2(0, -150))
+	expect(bar.value == old, "scrolling moves a debug slider")
+	expect(list.scroll_vertical > 0, "a swipe on a debug slider does not scroll")
+	await wait(0.6)
+	list.scroll_vertical = 0
+	await process_frame
+	await _swipe(at, Vector2(150, 0))
+	expect(bar.value != old, "a debug slider does not slide")
+	expect(list.scroll_vertical == 0, "sliding a debug slider scrolls")
+	var slid: float = bar.value
+	await tap(at)
+	expect(bar.value != slid, "a tap on a debug slider does nothing")
+	bar.set_quietly(old)
+	bar.changed.emit(old)
+
+
+func _swipe(from: Vector2, way: Vector2) -> void:
+	finger(from, true)
+	await process_frame
+	var last: Vector2 = from
+	for i: int in range(1, 11):
+		var to: Vector2 = from + way * float(i) / 10.0
+		var event: InputEventScreenDrag = InputEventScreenDrag.new()
+		event.index = 0
+		event.position = root.get_screen_transform() * to
+		event.relative = root.get_screen_transform().basis_xform(to - last)
+		last = to
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await process_frame
+	finger(last, false)
+	await process_frame
+	await process_frame
 
 
 ## Calm ride, pause, restart, home, results, ride again, home.

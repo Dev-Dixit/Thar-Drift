@@ -71,8 +71,10 @@ func _choices(what: String, names: PackedStringArray) -> Control:
 	for i: int in names.size():
 		var b: Button = Style.button(names[i], false, 18)
 		b.custom_minimum_size = Vector2(68, 50)
-		var look: StyleBoxFlat = Style.box(Color(1, 0.95, 0.87, 0.13), 14.0, 10.0)
-		b.add_theme_stylebox_override("normal", look)
+		# The same padding in every state, or the words get cut off after a tap.
+		for state: String in ["normal", "hover", "pressed"]:
+			var tone: Color = Color(1, 0.95, 0.87, 0.27 if state == "pressed" else 0.13)
+			b.add_theme_stylebox_override(state, Style.box(tone, 14.0, 10.0))
 		b.pressed.connect(func() -> void: action.emit(what, i - 1))
 		flow.add_child(b)
 	return flow
@@ -84,6 +86,7 @@ func _slider(key: String) -> Control:
 	var name: Label = Style.label("", 18, Style.SOFT)
 	box.add_child(name)
 	var bar: SliderBar = SliderBar.new(entry["min"], entry["max"], float(_tuning.get(key)), 400.0, 46.0)
+	bar.in_list = true
 	var show_value: Callable = func(v: float) -> void: name.text = "%s  %s" % [key.replace("_", " "), str(snappedf(v, 0.001))]
 	show_value.call(bar.value)
 	bar.changed.connect(func(v: float) -> void:
