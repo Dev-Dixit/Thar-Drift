@@ -123,7 +123,9 @@ func _load_next() -> void:
 
 
 func _loading(dt: float) -> void:
-	_loading_time += dt
+	# The first frame's time passed before the picture could be seen.
+	if _load_step > 0:
+		_loading_time += dt
 	if _load_step < 8:
 		_load_next()
 		return
