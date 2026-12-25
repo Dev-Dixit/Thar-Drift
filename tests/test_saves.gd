@@ -27,6 +27,11 @@ func _write() -> void:
 	var p: Profile = game.profile
 	p.flowers = 2600
 	p.level = 5
+	p.place = 3
+	game._on_action("start_place", 2)
+	p.daily_day = Daily.today()
+	p.daily_tries = 2
+	p.daily_best = 640.0
 	game._on_action("kite", "peacock")
 	game._on_action("buy", "glide")
 	game._on_action("buy", "chance")
@@ -59,7 +64,7 @@ func _read() -> void:
 	for key: String in wanted:
 		expect(str(have[key]) == str(wanted[key]), "%s is %s instead of %s" % [key, have[key], wanted[key]])
 	expect(game.ui.hud._bar.get_child(0) == game.ui.hud._pause, "the left-handed layout is not used after a restart")
-	expect(game.run.second_chances == 1 and game.run.rider.speed_factor > 1.0, "the unlocks are not used after a restart")
+	expect(game.run.second_chances == 1 and game.run.rider.ability == RiderSim.Ability.BEAT, "the unlocks are not used after a restart")
 	var broken: Dictionary = {
 		"cut off": JSON.stringify(wanted).left(140),
 		"empty": "",

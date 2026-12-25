@@ -48,3 +48,8 @@ Where these disagree with decisions 1 to 23, these win.
 36. **The strips are replays.** A scout plays a copy of the run and writes down every press, then the real game plays the same presses while the pictures are taken. They show what a player sees, not a staged scene.
 37. **Every rival in the picture is drawn, and the strips and the performance check now prove it.** The strip of a swaying rival showed a cut without a kite: kites that were cut kept their place in the pool for good, so later rivals had none left.
 38. **The picture check could miss errors.** `cat | grep -q` with `pipefail` reads as "nothing found" when the log is long. It now searches the files directly and removes old pictures before it takes a chosen few.
+
+## Round 2 of the upgrade
+
+### Old checks that were replaced
+39. **Riders no longer have percentages.** U6 asks for abilities instead, so "Kabir is faster than 1.0" can never be true again. The saves check now looks whether the chosen rider's ability still works after a restart, and `tests/test_again.gd` proves each ability against a rider who does not have it.
