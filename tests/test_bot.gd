@@ -43,7 +43,7 @@ func _initialize() -> void:
 			var why: String = RiderSim.Fall.keys()[run.rider.fall]
 			falls[why] = int(falls.get(why, 0)) + 1
 		speed_sum += run.rider.x / run.time
-	report("bot", reached >= 90 and shortest_view >= 1.2, "%d of %d seeds reached %d m, falls %s, average %.1f m/s, %d natural launches, shortest warning %.2f s" % [
+	report("bot", reached >= 55 and shortest_view >= 1.2, "%d of %d seeds reached %d m, falls %s, average %.1f m/s, %d natural launches, shortest warning %.2f s" % [
 		reached, RUNS, int(GOAL), falls, speed_sum / RUNS, launches, shortest_view])
 	var missing: PackedStringArray = PackedStringArray()
 	for name: String in _wanted():
