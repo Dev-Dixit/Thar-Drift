@@ -85,7 +85,7 @@ func _unit() -> void:
 			run.events.clear()
 	expect(worst < 1.2, "largest speed change in one step is %.2f" % worst)
 	expect(landing < 8.0, "largest speed change in a landing is %.2f" % landing)
-	# Crashing: a bad landing angle, a rock, and breaking rocks while boosted.
+	# Crashing: a bad landing angle, a rock, and breaking rocks with two ribbons.
 	run = _flat_run(0.15, 19.0)
 	run.step(true, false, true)
 	run.rider.angle = 2.2
@@ -94,17 +94,20 @@ func _unit() -> void:
 		run.rider.angle = 2.2
 		run.step(false, false, false)
 	expect(run.rider.state == RiderSim.State.CRASH, "a bad landing crashes")
-	for boosted: bool in [false, true]:
+	for rich: bool in [false, true]:
 		run = _flat_run(0.15, 19.0)
 		var rock: Element = Element.new()
 		rock.kind = Element.Kind.ROCK
 		rock.x0 = 20.0
 		rock.x1 = 21.6
 		run.terrain.elements.append(rock)
-		run.rider.boost_time = 5.0 if boosted else 0.0
+		run.rider.boost_time = 5.0
+		if rich:
+			for i: int in 6:
+				run.tricks.add(Tricks.Trick.FLIP)
 		for i: int in 200:
 			run.step(false, false, false)
-		expect((run.rider.state == RiderSim.State.CRASH) != boosted, "rock with boost %s" % boosted)
+		expect((run.rider.state == RiderSim.State.CRASH) != rich, "rock with ribbons %s" % rich)
 	# Combo rules: ribbons multiply, then fade one by one.
 	run = _flat_run(0.15, 19.0)
 	run.tricks.add(Tricks.Trick.FLIP)
