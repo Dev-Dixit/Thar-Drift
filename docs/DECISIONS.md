@@ -30,3 +30,4 @@ Choices made while building, with the reason. Newest at the bottom.
 
 ### Old checks that were replaced
 24. **Terrain bend:** still under 0.14 per metre, but up to 0.22 inside the marked lips. The upgrade (U1) allows this for lips only. The check for visible corners is unchanged and still covers the lips.
+25. **First danger from 120 m instead of 250 m,** as U2 asks. The second rock of a pair is not measured against its partner: U2 wants pairs that are cleared with one long jump, so the pair is one obstacle with one answer. Everything else still keeps 0.9 s at top speed.

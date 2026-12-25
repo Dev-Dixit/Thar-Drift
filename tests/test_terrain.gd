@@ -34,7 +34,8 @@ func _initialize() -> void:
 					last_id = e.id
 					hazards += 1
 					first = minf(first, e.x0)
-					gap = minf(gap, e.x0 - last_end)
+					if not e.paired:
+						gap = minf(gap, e.x0 - last_end)
 					last_end = e.x1
 					hidden += _hidden(camera, terrain, e, tuning)
 				# The height curve itself must have no corner where two grid cells meet.
@@ -54,7 +55,7 @@ func _initialize() -> void:
 	var gap_time: float = gap / tuning.speed_max
 	report("terrain corners", bend < 0.14 and lip_bend <= 0.22 and joint < 0.01, "sharpest bend %.3f per metre, %.3f on a lip, largest corner %.4f" % [bend, lip_bend, joint])
 	report("terrain fall", fall_low >= 0.12 and fall_high <= 0.18, "average fall %.1f%% to %.1f%%" % [fall_low * 100.0, fall_high * 100.0])
-	report("terrain fairness", gap_time >= 0.9 and first >= 250.0 and hidden == 0 and unmarked == 0,
+	report("terrain fairness", gap_time >= 0.9 and first >= 120.0 and hidden == 0 and unmarked == 0,
 		"%d obstacles, closest pair %.2f s at top speed, first at %d m, hidden %d" % [hazards, gap_time, int(first), hidden])
 	done()
 
