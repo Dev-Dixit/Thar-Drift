@@ -3,7 +3,8 @@ extends Node2D
 ## Draws the obstacles and rideable things near the camera with pooled nodes.
 ## Two parents: things behind the sand line and things on top of it.
 
-const POOL_SIZES: PackedInt32Array = [6, 4, 3, 3, 2, 3, 3, 0, 2]
+const GRAVITY: float = 26.0
+const POOL_SIZES: PackedInt32Array = [8, 4, 3, 5, 2, 4, 3, 0, 2, 3, 3, 2, 4, 0, 0]
 
 var front: Node2D = Node2D.new()
 var _back: Node2D = Node2D.new()
@@ -29,6 +30,9 @@ func _init() -> void:
 		_meshes["rock%d" % v] = Props.rock(v)
 		_meshes["pot%d" % v] = Props.pot(v)
 		_meshes["awning%d" % v] = Props.awning(v)
+		_meshes["beam%d" % v] = Props.beam(v)
+	_meshes["cart"] = Props.hay_cart()
+	_meshes["wheel"] = Props.wheel()
 	_meshes["post"] = Props.guard_post()
 	_meshes["flags"] = Props.flags()
 	for kind: int in POOL_SIZES.size():
@@ -48,9 +52,24 @@ func _make_node(kind: int) -> MeshInstance2D:
 			m.shader = load("res://render/shaders/rope.gdshader")
 			node.material = m
 			node.mesh = ArrayMesh.new()
-		Element.Kind.WALL:
+		Element.Kind.WALL, Element.Kind.ROOF:
 			node.material = _wall_soft
 			node.mesh = ArrayMesh.new()
+		Element.Kind.CART:
+			node.mesh = _meshes["cart"]
+			for x: float in [-0.92, 0.92]:
+				var wheel: MeshInstance2D = MeshInstance2D.new()
+				wheel.mesh = _meshes["wheel"]
+				wheel.material = _soft
+				wheel.position = Vector2(x, -0.44)
+				node.add_child(wheel)
+		Element.Kind.CRUMBLE:
+			node.material = _gap_soft
+			node.mesh = ArrayMesh.new()
+			var slabs: Puppet = Puppet.new(false)
+			slabs.mesh = ArrayMesh.new()
+			slabs.visible = false
+			node.set_meta("slabs", slabs)
 		Element.Kind.WATER:
 			node.material = _water
 			node.mesh = ArrayMesh.new()
@@ -64,8 +83,10 @@ func _make_node(kind: int) -> MeshInstance2D:
 			node.set_meta("flags", pair)
 			_back.add_child(pair)
 			_flags.append(pair)
-	if kind == Element.Kind.WATER or kind == Element.Kind.RAVINE:
+	if kind == Element.Kind.WATER or kind == Element.Kind.RAVINE or kind == Element.Kind.CRUMBLE:
 		front.add_child(node)
+		if kind == Element.Kind.CRUMBLE:
+			front.add_child(node.get_meta("slabs") as Puppet)
 	else:
 		_back.add_child(node)
 	return node
@@ -83,6 +104,8 @@ func _release(id: int) -> void:
 	node.visible = false
 	if e.kind == Element.Kind.RAVINE:
 		(node.get_meta("flags") as MeshInstance2D).visible = false
+	elif e.kind == Element.Kind.CRUMBLE:
+		(node.get_meta("slabs") as Puppet).visible = false
 	_free[e.kind].append(node)
 	_active.erase(id)
 
@@ -91,7 +114,7 @@ func paint(near: Color) -> void:
 	_gap_soft.set_shader_parameter("tint", Vector4(near.r, near.g, near.b, 1.0))
 
 
-func update(terrain: Terrain, left: float, right: float, sag: float) -> void:
+func update(terrain: Terrain, left: float, right: float, sag: float, dt: float = 0.0) -> void:
 	for id: int in _active.keys():
 		var entry: Array = _active[id]
 		var e: Element = entry[0]
@@ -102,13 +125,17 @@ func update(terrain: Terrain, left: float, right: float, sag: float) -> void:
 		match e.kind:
 			Element.Kind.ROCK, Element.Kind.POT:
 				node.visible = not e.broken
+			Element.Kind.CART:
+				_roll(terrain, e, node, dt)
+			Element.Kind.CRUMBLE:
+				_crumble(e, node, dt)
 			Element.Kind.ROPE:
 				var m: ShaderMaterial = node.material
 				m.set_shader_parameter("load_amount", e.load_amount * sag)
 				m.set_shader_parameter("load_x", e.load_x - e.x0)
 			Element.Kind.AWNING:
 				# The cloth gives way and swings back after a bounce.
-				e.bounce_age += 1.0 / 60.0
+				e.bounce_age += dt
 				var t: float = e.bounce_age
 				node.scale.y = 1.0 + 0.10 * exp(-t * 5.0) * cos(t * 24.0) if t < 1.5 else 1.0
 	for e: Element in terrain.elements:
@@ -143,6 +170,20 @@ func _show(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 			node.position.y = e.y1
 			node.skew = 0.0
 			_tilt(node, e)
+		Element.Kind.BEAM:
+			var middle: float = (e.x0 + e.x1) * 0.5
+			node.mesh = _meshes["beam%d" % e.variant]
+			node.position = Vector2(middle, terrain.y_at(middle))
+			node.rotation = atan(terrain.slope_at(middle)) * 0.5
+		Element.Kind.CART:
+			e.bounce_age = 99.0
+			_roll(terrain, e, node, 0.0)
+		Element.Kind.ROOF:
+			node.position = Vector2(e.x0, 0.0)
+			_build_houses(terrain, e, node)
+		Element.Kind.CRUMBLE:
+			node.position = Vector2.ZERO
+			_build_crumble(terrain, e, node)
 		Element.Kind.POST:
 			node.mesh = _meshes["post"]
 			node.position = Vector2(e.x0, terrain.y_at(e.x0 + 1.0) + 0.1)
@@ -164,7 +205,109 @@ func _show(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 ## Slants the canopy so its cloth follows the line she bounces on.
 func _tilt(node: MeshInstance2D, e: Element) -> void:
 	var rise: float = (e.y1 - (e.y0 + 0.35)) / (e.x1 - e.x0)
-	node.transform = Transform2D(Vector2(1.0, rise), Vector2(0.0, 1.0), Vector2(e.x0, e.y0 + 0.35))
+	var wide: float = (e.x1 - e.x0) / 7.0
+	node.transform = Transform2D(Vector2(wide, rise * wide), Vector2(0.0, 1.0), Vector2(e.x0, e.y0 + 0.35))
+
+
+## The cart rolls along, and its hay is pressed flat when she bounces on it.
+func _roll(terrain: Terrain, e: Element, node: MeshInstance2D, dt: float) -> void:
+	node.visible = not e.broken
+	var middle: float = (e.x0 + e.x1) * 0.5
+	node.position = Vector2(middle, terrain.y_at(middle) + 0.02)
+	node.rotation = atan(terrain.slope_at(middle))
+	e.bounce_age += dt
+	var t: float = e.bounce_age
+	node.scale.y = 1.0 - 0.22 * exp(-t * 5.0) * cos(t * 20.0) if t < 1.5 else 1.0
+	for wheel: Node in node.get_children():
+		(wheel as MeshInstance2D).rotation = middle / 0.46
+
+
+## Loose slabs tremble under her weight, then drop one after the other.
+func _crumble(e: Element, node: MeshInstance2D, dt: float) -> void:
+	var slabs: Puppet = node.get_meta("slabs")
+	node.visible = e.open
+	if e.clock < 0.0 or (e.open and e.touch > 3.0):
+		slabs.visible = not e.open
+		return
+	if e.open:
+		e.touch += dt
+	var count: int = _slab_count(e)
+	var wide: float = (e.x1 - e.x0) / float(count)
+	var ys: PackedFloat32Array = slabs.get_meta("ys")
+	for k: int in count:
+		var shake: float = 0.0 if e.open else minf(e.clock, 0.7) * 0.07
+		var t: float = maxf(e.touch - 0.05 * float(k), 0.0)
+		var wave: float = float(k) * 2.4 + e.clock * 50.0 + t * 20.0
+		slabs.set_bone(k, Vector2(e.x0 + (float(k) + 0.5) * wide, ys[k] + shake * sin(wave) + 0.5 * GRAVITY * t * t), shake * 0.5 * cos(wave) + t * (0.9 if k % 2 == 0 else -0.7))
+	slabs.push()
+
+
+static func _slab_count(e: Element) -> int:
+	return clampi(roundi((e.x1 - e.x0) / 1.9), 3, Puppet.MAX_BONES)
+
+
+func _build_crumble(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
+	_build_gap(terrain, e, node)
+	node.visible = e.open
+	var slabs: Puppet = node.get_meta("slabs")
+	var s: Shape = Shape.new()
+	var count: int = _slab_count(e)
+	var wide: float = (e.x1 - e.x0) / float(count)
+	var ys: PackedFloat32Array = PackedFloat32Array()
+	for k: int in count:
+		var x: float = e.x0 + (float(k) + 0.5) * wide
+		var y: float = terrain.y_at(x)
+		var a: float = terrain.y_at(x - wide * 0.5) - y
+		var b: float = terrain.y_at(x + wide * 0.5) - y
+		var h: float = wide * 0.5 - 0.035
+		var tone: Color = Props.STONE_LIGHT if k % 2 == 0 else Props.STONE_LIGHT.lerp(Props.STONE, 0.45)
+		s.tag = k
+		s.poly(PackedVector2Array([Vector2(-h, a - 0.05), Vector2(h, b - 0.05), Vector2(h * 0.86, b + 0.62), Vector2(h * 0.1, (a + b) * 0.5 + 0.92), Vector2(-h * 0.9, a + 0.55)]), tone, Props.STONE_SHADE)
+		var jag: float = 0.25 if k % 3 == 0 else -0.2
+		s.stroke(PackedVector2Array([Vector2(jag * wide, (a + b) * 0.5 - 0.03), Vector2(jag * wide * 0.4, (a + b) * 0.5 + 0.28), Vector2(jag * wide * 0.9, (a + b) * 0.5 + 0.6)]), 0.07, 0.02, Props.STONE_DARK)
+		ys.append(y)
+		slabs.set_bone(k, Vector2(x, y), 0.0)
+	s.build(slabs.mesh as ArrayMesh)
+	slabs.set_meta("ys", ys)
+	slabs.visible = not e.open
+	slabs.push()
+	e.touch = 0.0
+
+
+## A row of houses whose flat roofs make one line to ride on.
+func _build_houses(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
+	var s: Shape = Shape.new()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = e.id
+	var length: float = e.x1 - e.x0
+	var count: int = maxi(roundi(length / 9.0), 1)
+	var w: float = length / float(count)
+	for k: int in count:
+		var x: float = float(k) * w
+		var top0: float = lerpf(e.y0, e.y1, x / length)
+		var top1: float = lerpf(e.y0, e.y1, (x + w) / length)
+		var foot: float = maxf(terrain.y_at(e.x0 + x), terrain.y_at(e.x0 + x + w)) + 1.2
+		var wash: Color = [Props.STONE_LIGHT, Color("#C9A7A0"), Color("#E3B77C"), Color("#A9B7C4")][rng.randi_range(0, 3)]
+		s.poly(PackedVector2Array([Vector2(x + 0.05, top0 + 0.1), Vector2(x + w - 0.05, top1 + 0.1), Vector2(x + w - 0.05, foot), Vector2(x + 0.05, foot)]), wash, wash.lerp(Props.STONE_SHADE, 0.55))
+		var tall: float = foot - 1.2 - maxf(top0, top1)
+		for j: int in 3:
+			var wx: float = x + w * (0.2 + 0.3 * float(j))
+			var wy: float = lerpf(top0, top1, 0.2 + 0.3 * float(j)) + 0.95
+			if tall > 2.4:
+				s.poly(Shape.arch(wx - 0.38, wy, 0.76, minf(1.15, tall - 1.6)), Props.STONE_DARK)
+				s.rect(wx - 0.52, wy + minf(1.15, tall - 1.6), 1.04, 0.13, wash.lightened(0.15))
+		if tall > 4.6:
+			s.poly(Shape.arch(x + w * 0.5 - 0.6, foot - 3.3, 1.2, 2.4), [Props.TEAL, Props.CRIMSON, Props.INDIGO][rng.randi_range(0, 2)].darkened(0.15))
+	# The edge she slides on, with bunting underneath.
+	var rise: float = (e.y1 - e.y0)
+	s.poly(PackedVector2Array([Vector2(-0.35, e.y0), Vector2(length + 0.35, e.y1), Vector2(length + 0.35, e.y1 + 0.34), Vector2(-0.35, e.y0 + 0.34)]), Color("#F7DDB2"), Props.STONE)
+	var flags: int = int(length / 0.9)
+	for k: int in flags:
+		var x: float = (float(k) + 0.5) * length / float(flags)
+		var y: float = e.y0 + rise * x / length + 0.33
+		s.point_sway = PackedInt32Array([0, 0, 1])
+		s.poly(PackedVector2Array([Vector2(x - 0.24, y), Vector2(x + 0.24, y), Vector2(x, y + 0.42)]), Props.CLOTHS[(k + e.variant) % Props.CLOTHS.size()])
+	s.build(node.mesh as ArrayMesh)
 
 
 func _build_rope(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
@@ -255,6 +398,14 @@ func _build_water(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 
 ## Two cliff edges and a dark, hazy bottom. Tones are brightness of the sand.
 func _build_ravine(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
+	_build_gap(terrain, e, node)
+	var flags: MeshInstance2D = node.get_meta("flags")
+	var fx: float = e.x0 - 11.0
+	flags.visible = true
+	flags.position = Vector2(fx, terrain.y_at(fx + 0.8))
+
+
+func _build_gap(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 	var s: Shape = Shape.new()
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = e.id
@@ -278,7 +429,3 @@ func _build_ravine(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 			points.append(Vector2(x - inward * (0.10 + 0.26 * float(k % 2)), y + 1.1 + 2.6 * float(k)))
 		s.poly(points, Color(0.66, 0.62, 0.70), Color(0.46, 0.44, 0.54))
 	s.build(node.mesh as ArrayMesh)
-	var flags: MeshInstance2D = node.get_meta("flags")
-	var fx: float = e.x0 - 11.0
-	flags.visible = true
-	flags.position = Vector2(fx, terrain.y_at(fx + 0.8))

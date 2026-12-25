@@ -47,6 +47,9 @@ func _init() -> void:
 	_confirm.add_child(_small(keep))
 	holder.add_child(_confirm)
 	list.add_child(holder)
+	var version: Label = Style.label("Version " + str(ProjectSettings.get_setting("application/config/version")), 19, Style.SOFT)
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	list.add_child(version)
 	_ask(false)
 
 

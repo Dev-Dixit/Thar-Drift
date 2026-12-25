@@ -28,6 +28,7 @@ var reduced_motion: bool = false
 var left_handed: bool = false
 var knows_jump: bool = false
 var knows_flip: bool = false
+var knows_string: bool = false
 ## True when a broken save was found and set aside.
 var was_reset: bool = false
 
@@ -56,6 +57,7 @@ func to_dict() -> Dictionary:
 		"kite": kite, "kites": kites, "glide_level": glide_level, "pull_level": pull_level,
 		"second_chance": second_chance, "music": music, "effects": effects, "vibration": vibration,
 		"reduced_motion": reduced_motion, "left_handed": left_handed, "knows_jump": knows_jump, "knows_flip": knows_flip,
+		"knows_string": knows_string,
 	}
 
 
@@ -108,6 +110,6 @@ func save() -> bool:
 ## Clears the progress but keeps the settings.
 func reset_progress() -> void:
 	var fresh: Profile = Profile.new()
-	for key: String in ["flowers", "best_distance", "best_score", "runs", "level", "goals_done", "totals", "rider", "kite", "kites", "glide_level", "pull_level", "second_chance", "knows_jump", "knows_flip"]:
+	for key: String in ["flowers", "best_distance", "best_score", "runs", "level", "goals_done", "totals", "rider", "kite", "kites", "glide_level", "pull_level", "second_chance", "knows_jump", "knows_flip", "knows_string"]:
 		set(key, fresh.get(key))
 	save()

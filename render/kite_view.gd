@@ -99,7 +99,7 @@ func wear(entry: Dictionary) -> void:
 	_body.mesh = _meshes[id]
 
 
-## Six designs on the same diamond, about 1.7 m across.
+## All designs on the same diamond, about 1.7 m across.
 static func draw_kite(entry: Dictionary) -> ArrayMesh:
 	var a: Color = Color(String(entry["a"]))
 	var b: Color = Color(String(entry["b"]))
@@ -140,6 +140,36 @@ static func draw_kite(entry: Dictionary) -> ArrayMesh:
 				var turn: float = [-1.05, 1.05, -0.52, 0.52, 0.0][k]
 				s.ellipse(Vector2(0, 0.30) + Vector2(sin(turn), -cos(turn)) * 0.38, 0.17, 0.40, b if k % 2 == 0 else b.lerp(a, 0.45), Color.TRANSPARENT, turn)
 			s.ellipse(Vector2(0, 0.36), 0.26, 0.10, c)
+		"eyes":
+			for side: float in [-1.0, 1.0]:
+				s.poly(PackedVector2Array([Vector2(0.10 * side, -0.16), Vector2(0.56 * side, -0.34), Vector2(0.48 * side, 0.02), Vector2(0.22 * side, 0.06)]), c)
+				s.ellipse(Vector2(0.33 * side, -0.10), 0.07, 0.10, a, Color.TRANSPARENT, 0.0, 12)
+			for k: int in 5:
+				var x: float = -0.32 + 0.16 * float(k)
+				s.poly(PackedVector2Array([Vector2(x - 0.08, 0.26), Vector2(x + 0.08, 0.26), Vector2(x, 0.46)]), b)
+			s.stroke(PackedVector2Array([Vector2(-0.44, 0.25), Vector2(0.0, 0.29), Vector2(0.44, 0.25)]), 0.05, 0.05, b)
+		"tiger":
+			for side: float in [-1.0, 1.0]:
+				for k: int in 3:
+					var y: float = -0.42 + 0.27 * float(k)
+					var reach: float = 0.86 - absf(y) * 0.92
+					s.poly(PackedVector2Array([Vector2(reach * side, y - 0.07), Vector2(0.14 * side, y + 0.07), Vector2(reach * 0.96 * side, y + 0.09)]), b)
+			s.ellipse(Vector2(0, -0.02), 0.13, 0.30, c)
+		"moon":
+			s.ellipse(Vector2(-0.02, -0.05), 0.42, 0.42, b)
+			s.ellipse(Vector2(0.15, -0.13), 0.35, 0.35, a.lightened(0.03))
+			for at: Vector2 in [Vector2(0.20, -0.22), Vector2(0.40, 0.02), Vector2(0.10, 0.10), Vector2(0.0, 0.58), Vector2(-0.56, 0.02), Vector2(0.0, -0.66)]:
+				s.ellipse(at, 0.045, 0.045, c, Color.TRANSPARENT, 0.0, 10)
+		"serpent":
+			var body: PackedVector2Array = PackedVector2Array()
+			for k: int in 23:
+				var t: float = float(k) / 22.0
+				body.append(Vector2(sin(t * TAU * 1.25) * 0.34 * (0.45 + 0.75 * sin(t * PI)), 0.62 - 1.14 * t))
+			s.stroke(body, 0.06, 0.17, b)
+			s.ellipse(body[22] + Vector2(0, -0.03), 0.13, 0.11, b)
+			s.ellipse(body[22] + Vector2(0.05, -0.05), 0.032, 0.032, a, Color.TRANSPARENT, 0.0, 8)
+			for k: int in [4, 9, 14, 18]:
+				s.ellipse(body[k], 0.04, 0.04, c, Color.TRANSPARENT, 0.0, 10)
 	# Bamboo spars
 	s.stroke(PackedVector2Array([top, Vector2(0.02, 0.0), low]), 0.035, 0.035, Color("#8A5A3A"))
 	s.stroke(PackedVector2Array([left, Vector2(-0.46, -0.27), Vector2(0, -0.36), Vector2(0.46, -0.27), right]), 0.03, 0.03, Color("#8A5A3A"))

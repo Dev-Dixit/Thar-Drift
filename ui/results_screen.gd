@@ -8,6 +8,8 @@ const LINES: Dictionary = {
 	RiderSim.Fall.POT: "Someone will miss that pot",
 	RiderSim.Fall.RAVINE: "Mind the gap",
 	RiderSim.Fall.CAUGHT: "The guard wants his nap back",
+	RiderSim.Fall.BEAM: "Some gates are lower than they look",
+	RiderSim.Fall.CART: "Hay is soft, the cart is not",
 }
 
 var _distance: Label = Style.label("0 m", 72, Style.CREAM, true)

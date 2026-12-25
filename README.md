@@ -1,6 +1,6 @@
 # Thar Drift
 
-A calm, one-touch sandboarding game in the Thar desert. Mira rides endless dunes with her kite, past forts, stepwells and sleeping guards, while the day turns to night.
+A one-touch sandboarding and kite-fighting game in the Thar desert. Mira is thrown off dunes, slides over ropes and rooftops, cuts rival kites and shakes off the palace guard, while the day turns to night. Version 1.1.0.
 
 ![Golden evening by the fort](docs/images/fort.png)
 ![Riding the festival ropes](docs/images/rope.png)
@@ -14,11 +14,16 @@ Made with Godot 4.7.2. All art, sound and music is made by code in this repo.
 | :- | :- |
 | Tap | Jump |
 | Hold in the air | Backflip, let go to level out |
-| Land on ropes, walls and awnings | Slide, ride, bounce |
+| Land on ropes, roofs, walls and awnings | Slide, ride, bounce |
+| Land on a downhill | More speed. Flat landings cost some |
+| Flip through a bright string | The kite is cut: "Kai po che!" Passing without a flip costs your ribbons |
+| Hit a rock with two ribbons | It breaks and costs both. With fewer you fall |
 | Chain tricks before the ribbons fade | Higher combo, faster ride, and the kite fills up |
 | Tap in the air when the kite glows | Glide |
 
-On a computer use the mouse, Space or the up arrow. Esc pauses and closes screens. **Calm ride** (the lotus) has no score, no guard and no end.
+On a computer use the mouse, Space or the up arrow. Esc pauses and closes screens. **Calm ride** (the lotus) has no score, no guard, no rivals and no end.
+
+From 1,500 m a kite master comes along: cut his string three times in 25 seconds and his kite is yours. Points only count once you have landed.
 
 ## Install the APK on a phone
 
@@ -50,13 +55,19 @@ The setup installs Godot, the export templates, a virtual screen and the Android
 bash tools/verify.sh
 ```
 
-Runs all 15 checks in about 4 minutes and ends with `VERIFY: ALL PASS`. Names run only some of them: `bash tools/verify.sh bot terrain`.
+Runs all 18 checks in about 4 minutes and ends with `VERIFY: ALL PASS`. Names run only some of them: `bash tools/verify.sh bot terrain`.
 
 ```bash
 bash tools/shots.sh
 ```
 
 Saves the review pictures to `shots/`.
+
+```bash
+timeout 300 godot --headless --path . -s tests/fun_report.gd
+```
+
+Measures how exciting a ride is: empty road, gaps, launches, variety and how far different players get.
 
 ## Tune
 
@@ -112,6 +123,6 @@ With gzip a first visit loads about 14 MB. Serve it over https, browsers limit s
 
 ## Where things are
 
-`sim/` is the game without any drawing, `render/` draws it, `ui/` holds the screens, `audio/` the sound, `content/` the numbers, `bot/` and `tests/` the checks. `GAME_SPEC.md` says what the game should be, `docs/DECISIONS.md` why it is built this way, `docs/REVIEW.md` how the look was checked.
+`sim/` is the game without any drawing, `render/` draws it, `ui/` holds the screens, `audio/` the sound, `content/` the numbers, `bot/` and `tests/` the checks. `GAME_SPEC.md` says what the game should be, `docs/DECISIONS.md` why it is built this way, `docs/REVIEW.md` how the look was checked and `docs/FUN_REVIEW.md` what every new moment asks of the player.
 
 Fonts: Yatra One and Mukta, SIL Open Font License, see `ui/fonts/`.

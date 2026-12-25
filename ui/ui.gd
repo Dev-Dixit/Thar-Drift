@@ -5,6 +5,7 @@ extends CanvasLayer
 signal action(what: String, value: Variant)
 
 const EDGE: float = 24.0
+const SHOUT_TIME: float = 1.25
 
 var loading: LoadingScreen = LoadingScreen.new()
 var title: TitleScreen = TitleScreen.new()
@@ -26,6 +27,11 @@ var _toasts: PackedStringArray = PackedStringArray()
 var _hint: PanelContainer = Style.panel(Style.PILL, 26.0, 0.0)
 var _hint_text: Label = Style.label("", 27)
 var _hint_wanted: bool = false
+## Big words that rise next to Mira for a moment.
+var _shouts: Array[Label] = []
+var _shout_age: PackedFloat32Array = PackedFloat32Array()
+var _shout_at: PackedVector2Array = PackedVector2Array()
+var _next_shout: int = 0
 
 
 func _init() -> void:
@@ -51,6 +57,15 @@ func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning) -> void:
 	_hint.add_child(MenuScreen._pad(_hint_text, 24, 6))
 	_toast.add_child(MenuScreen._pad(_toast_text, 26, 8))
 	add_child(_hint)
+	for i: int in 4:
+		var words: Label = Style.label("", 40, Style.CREAM, true)
+		words.add_theme_color_override("font_outline_color", Color(Style.INK, 0.9))
+		words.add_theme_constant_override("outline_size", 12)
+		words.visible = false
+		_shouts.append(words)
+		_shout_age.append(99.0)
+		_shout_at.append(Vector2.ZERO)
+		add_child(words)
 	for screen: Screen in [hud, title, results, pause]:
 		_add(screen)
 	for id: String in menus:
@@ -109,8 +124,13 @@ func close_menus() -> void:
 		(menus[id] as MenuScreen).close()
 
 
-func toast(words: String) -> void:
-	_toasts.append(words)
+func toast(words: String, urgent: bool = false) -> void:
+	if not urgent:
+		_toasts.append(words)
+		return
+	# News about a danger never waits behind a finished goal.
+	_toasts.insert(0, words)
+	_toast_left = minf(_toast_left, 0.25)
 
 
 func clear_toasts() -> void:
@@ -128,6 +148,44 @@ func hint(words: String, at: Vector2) -> void:
 		_hint.position = at - Vector2(_hint.size.x * 0.5, _hint.size.y)
 
 
+## Words that pop up at a place on the screen, rise and fade.
+func shout(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40) -> void:
+	# Room to rise, and a second one goes below the first.
+	at.y = maxf(at.y, 230.0)
+	for i: int in _shouts.size():
+		if _shout_age[i] < SHOUT_TIME * 0.85 and absf(_shout_at[i].y - at.y) < 54.0:
+			at.y = _shout_at[i].y + 58.0
+	var label: Label = _shouts[_next_shout]
+	label.text = words
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.reset_size()
+	label.pivot_offset = label.size * 0.5
+	_shout_age[_next_shout] = 0.0
+	_shout_at[_next_shout] = at
+	_next_shout = (_next_shout + 1) % _shouts.size()
+
+
+func clear_shouts() -> void:
+	_shout_age.fill(99.0)
+
+
+func _tick_shouts(dt: float) -> void:
+	var room: Vector2 = get_viewport().get_visible_rect().size
+	for i: int in _shouts.size():
+		_shout_age[i] += dt
+		var t: float = _shout_age[i] / SHOUT_TIME
+		var label: Label = _shouts[i]
+		label.visible = t < 1.0
+		if t >= 1.0:
+			continue
+		var pop: float = 1.0 + 0.35 * exp(-t * 14.0) * cos(t * 22.0)
+		label.scale = Vector2(pop, pop)
+		label.modulate.a = 1.0 - smoothstep(0.65, 1.0, t)
+		var place: Vector2 = _shout_at[i] - label.size * 0.5 + Vector2(0, -56.0 * (1.0 - pow(1.0 - t, 2.0)))
+		label.position = Vector2(clampf(place.x, EDGE, maxf(room.x - label.size.x - EDGE, EDGE)), maxf(place.y, 150.0))
+
+
 func fade_to(value: float) -> void:
 	_fade_goal = value
 
@@ -143,6 +201,7 @@ func is_dark() -> bool:
 func tick(dt: float) -> void:
 	for screen: Screen in _screens:
 		screen.tick(dt)
+	_tick_shouts(dt)
 	_fade.color.a = move_toward(_fade.color.a, _fade_goal, dt / 0.15)
 	_fade.visible = _fade.color.a > 0.0
 	var wants_blur: bool = pause.is_open and not pause.is_counting()

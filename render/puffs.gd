@@ -3,7 +3,7 @@ extends MultiMeshInstance2D
 ## A fixed ring of particles. Script only writes each one at birth, the shader
 ## does the rest, so a full storm of them costs nothing per frame.
 
-const COUNT: int = 200
+const COUNT: int = 320
 
 var _next: int = 0
 var _material: ShaderMaterial = ShaderMaterial.new()

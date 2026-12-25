@@ -3,6 +3,8 @@ extends RefCounted
 ## Decides what part of the world is on screen. Pure numbers, no nodes, so the
 ## fairness tests can use exactly the camera the player sees.
 
+## More than the 1.2 seconds of warning that every danger must give, because the
+## picture widens a moment later than she speeds up.
 const SEE_AHEAD: float = 1.50
 const SHAKE_TIME: float = 0.14
 
@@ -18,6 +20,9 @@ var reduced_motion: bool = false
 var chase: float = 0.0
 var goal_width: float = 40.0
 var goal_y: float = 0.0
+## The kite of a duel, kept in the picture. Far below when there is none.
+var duel_y: float = 1.0e9
+var _kick: float = 0.0
 var _width_v: float = 0.0
 var _offset: float = 0.0
 var _offset_v: float = 0.0
@@ -33,6 +38,11 @@ func _init(tuning: Tuning) -> void:
 
 func height() -> float:
 	return width / aspect
+
+
+## The width that is drawn, a touch closer during a kick.
+func shown_width() -> float:
+	return width * (1.0 - 0.06 * _kick)
 
 
 func left() -> float:
@@ -69,6 +79,13 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 		low = maxf(low, ahead + 1.2)
 		high = minf(high, ahead - 2.5)
 		middle += ahead * 0.25
+	# The strings and kites of rivals ahead belong in the picture too.
+	for e: Element in terrain.elements:
+		if e.x0 > rx + vx * SEE_AHEAD + 4.0:
+			break
+		if e.kind == Element.Kind.RIVAL and not e.used and e.hand.x > rx:
+			high = minf(high, e.kite.y - 1.2)
+	high = minf(high, duel_y - 1.2)
 	var need: float = (low - high) * aspect / 0.87
 	wide = maxf(wide, need)
 	goal_width = lerpf(wide, _tuning.cam_width_rest, title)
@@ -89,6 +106,7 @@ func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	_offset = goal_y - ry
 	_width_v = 0.0
 	_offset_v = 0.0
+	_kick = 0.0
 	_place(rx, ry)
 
 
@@ -106,6 +124,7 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	_dip_v += (-_dip * 90.0 - _dip_v * 15.0) * dt
 	_dip += _dip_v * dt
 	_shake = maxf(_shake - dt, 0.0)
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * dt))
 	_place(rx, ry)
 
 
@@ -121,6 +140,12 @@ func _rider_at() -> float:
 func landing(force: float) -> void:
 	if not reduced_motion:
 		_dip_v += clampf(force * 0.28, 0.0, 4.5)
+
+
+## A short push towards her for the best moments.
+func kick(strength: float) -> void:
+	if not reduced_motion:
+		_kick = maxf(_kick, strength)
 
 
 func crash() -> void:

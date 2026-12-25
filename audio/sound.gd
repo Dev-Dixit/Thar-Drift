@@ -34,12 +34,39 @@ const EVENTS: Dictionary = {
 	SimEvents.Type.KITE_FULL: ["ready", 1, -13.0, 0.0],
 	SimEvents.Type.RECOVER: ["glide_on", 1, -9.0, 0.0],
 	SimEvents.Type.PUSH_OFF: ["jump", 3, -14.0, 0.04],
+	SimEvents.Type.LAND_SLOPPY: ["thud", 3, -5.0, 0.05],
+	SimEvents.Type.NEAR_MISS: ["whoosh", 3, -4.0, 0.05],
+	SimEvents.Type.PUMP: ["glide_off", 1, -12.0, 0.08],
+	SimEvents.Type.SPEND: ["tap", 3, -14.0, 0.05],
+	SimEvents.Type.ROOF_ON: ["wood", 3, -13.0, 0.05],
+	SimEvents.Type.BEAM: ["whoosh", 3, -17.0, 0.05],
+	SimEvents.Type.CART: ["hay", 3, -5.0, 0.04],
+	SimEvents.Type.CART_BREAK: ["wood", 3, -5.0, 0.05],
+	SimEvents.Type.CRUMBLE_CRACK: ["crack", 3, -6.0, 0.05],
+	SimEvents.Type.CRUMBLE: ["rubble", 1, -8.0, 0.04],
+	SimEvents.Type.CUT: ["cut", 3, -5.0, 0.03],
+	SimEvents.Type.SNAP: ["snap", 1, -5.0, 0.03],
+	SimEvents.Type.HUNT: ["strike", 1, -10.0, 0.03],
+	SimEvents.Type.DUEL_ON: ["horn", 1, -6.0, 0.0],
+	SimEvents.Type.DUEL_STRIKE: ["strike", 1, -7.0, 0.02],
+	SimEvents.Type.DUEL_CUT: ["cut", 3, -4.0, 0.03],
+	SimEvents.Type.DUEL_WON: ["victory", 1, -6.0, 0.0],
+	SimEvents.Type.DUEL_LOST: ["laugh", 1, -6.0, 0.0],
+	SimEvents.Type.LASSO_SPIN: ["lasso_spin", 1, -8.0, 0.03],
+	SimEvents.Type.LASSO_THROW: ["lasso_throw", 1, -7.0, 0.03],
+	SimEvents.Type.LASSO_HIT: ["lasso_hit", 1, -5.0, 0.03],
+	SimEvents.Type.LASSO_MISS: ["whoosh", 3, -9.0, 0.05],
+	SimEvents.Type.SHORTCUT: ["guard_bell", 1, -9.0, 0.0],
+	SimEvents.Type.SHORTCUT_PASSED: ["safe", 1, -13.0, 0.0],
+	SimEvents.Type.SECOND_RIDER: ["drum_low", 3, -6.0, 0.0],
 }
-const OTHERS: Dictionary = {"tap": 3, "goal": 1, "thunder": 1}
+const OTHERS: Dictionary = {"tap": 3, "goal": 1, "thunder": 1, "kaipoche": 3, "thud": 3}
 const LOOPS: PackedStringArray = ["wind", "storm", "sand", "rope", "stone", "water", "rain", "gallop"]
 const DRONES: PackedStringArray = ["drone_day", "drone_night"]
 const QUIET: float = 0.002
-const POOL: int = 14
+const POOL: int = 18
+## Landings with more force than this get a heavy thud as well.
+const HARD: float = 11.0
 
 ## Set from the settings screen, 0 to 1.
 var music_volume: float = 0.7
@@ -138,8 +165,12 @@ func react(events: SimEvents, fell: bool) -> void:
 				index = _row if _row < 10 else 7 + _row % 3
 			SimEvents.Type.LAND:
 				db += clampf((events.values[i] - 9.0) * 0.6, -9.0, 2.0)
+				if events.values[i] > HARD:
+					play("thud", -9.0, 0.05)
 			SimEvents.Type.LAND_PERFECT:
 				play("clean", -9.0, 0.03)
+			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
+				play("kaipoche", -5.0, 0.03)
 			SimEvents.Type.CHASE_OFF:
 				if fell:
 					continue
@@ -162,8 +193,8 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	_loop(dt, "storm", a.storm * 0.62 * quiet, 0.95 + 0.15 * speed, 1.0)
 	_loop(dt, "rain", a.rain * 0.60 * quiet, 1.0, 1.0)
 	_loop(dt, "sand", (0.10 + 0.60 * speed) * quiet if on_sand and speed > 0.02 else 0.0, 0.74 + 0.52 * speed, 7.0)
-	_loop(dt, "rope", 0.62 * quiet if rider.state == RiderSim.State.ROPE else 0.0, 0.80 + 0.45 * speed, 7.0)
-	_loop(dt, "stone", 0.66 * quiet if rider.state == RiderSim.State.WALL else 0.0, 0.80 + 0.40 * speed, 7.0)
+	_loop(dt, "rope", 0.62 * quiet if rider.state == RiderSim.State.ROPE and rider.ride.kind == Element.Kind.ROPE else 0.0, 0.80 + 0.45 * speed, 7.0)
+	_loop(dt, "stone", 0.66 * quiet if rider.state == RiderSim.State.WALL or (rider.state == RiderSim.State.ROPE and rider.ride.kind == Element.Kind.ROOF) else 0.0, 0.80 + 0.40 * speed, 7.0)
 	_loop(dt, "water", 0.66 * quiet if rider.state == RiderSim.State.GROUND and rider.on_water else 0.0, 0.84 + 0.36 * speed, 7.0)
 	var near: float = clampf(1.0 - (rider.x - run.chaser.x) / 34.0, 0.0, 1.0) if run.chaser.state == ChaserSim.State.CHASE else 0.0
 	_loop(dt, "gallop", 0.75 * near * quiet, 1.0 + 0.012 * run.chaser.speed, 3.0)

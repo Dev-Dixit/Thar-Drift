@@ -348,6 +348,123 @@ def effects():
     save("thunder", boom, -9, 0.4, HALL, 1.6)
 
 
+VOWELS = {"a": (760, 1250, 2600), "i": (320, 2250, 2900), "o": (480, 880, 2500), "e": (520, 1850, 2600)}
+
+
+def voice(pitch, parts, seconds, breath):
+    """One person shouting: a buzzing source shaped by moving vowel colours.
+    parts are (start, end, vowel from, vowel to), consonants are short noise."""
+    n = int(seconds * RATE)
+    x = np.arange(n) / RATE
+    out = np.zeros(n)
+    for start, stop, v0, v1 in parts:
+        a, b = int(start * RATE), min(int(stop * RATE), n)
+        m = b - a
+        k = np.arange(m) / m
+        f0 = pitch * (1 + 0.10 * np.sin(np.pi * k) - 0.05 * k + 0.012 * np.sin(2 * np.pi * 5.5 * x[:m]))
+        phase = 2 * np.pi * np.cumsum(f0) / RATE
+        piece = np.zeros(m)
+        for h in range(1, 34):
+            f = pitch * h
+            if f > 5200:
+                break
+            gain = 0
+            for q, wide in enumerate((110, 150, 240)):
+                c = VOWELS[v0][q] + (VOWELS[v1][q] - VOWELS[v0][q]) * np.clip(k * 1.6 - 0.3, 0, 1)
+                gain = gain + (1.0, 0.7, 0.3)[q] / (1 + ((f - c) / wide) ** 2)
+            piece += gain * np.sin(h * phase + h * h * 0.7)
+        shape = np.clip(k * m / RATE / 0.03, 0, 1) * np.clip((1 - k) * m / RATE / 0.06, 0, 1)
+        out[a:b] += piece * shape
+        puff = int(0.05 * RATE)
+        s0 = max(a - puff, 0)
+        burst = band(rng.standard_normal(puff), 1400, 6000) * np.exp(-np.arange(puff) / RATE / 0.016)
+        out[s0:s0 + puff] += burst * breath
+    return out
+
+
+def crowd(parts, seconds, people, low=130, high=330):
+    """Many voices, never quite together."""
+    out = np.zeros((2, int((seconds + 0.25) * RATE)))
+    for _ in range(people):
+        one = voice(rng.uniform(low, high), parts, seconds, 1.6)
+        one = one / np.abs(one).max() * rng.uniform(0.4, 1.0)
+        at, side = int(rng.uniform(0, 0.10) * RATE), rng.uniform(0.2, 0.8)
+        out[0, at:at + len(one)] += one * side
+        out[1, at:at + len(one)] += one * (1 - side)
+    return out
+
+
+def adventure():
+    """Everything the upgrade brought: kite fights, carts, lassos and thuds."""
+    save = lambda name, x, peak, amount=0.16, space=SMALL, tail=0.45, rate=32000, mono=True: write(
+        name, level(wet(x, amount, space, tail), peak), mono=mono, rate=rate)
+    # "Kai po che!" from the rooftops.
+    shout = ((0.05, 0.40, "a", "i"), (0.50, 0.68, "o", "o"), (0.80, 1.35, "e", "e"))
+    for i in range(3):
+        save("kaipoche_%d" % i, crowd(shout, 1.45, 11 + 2 * i), -4, 0.30, HALL, 0.9, 24000, False)
+        x = t(0.55)
+        # A taut string that parts: a bright twang sliding up, then air.
+        twang = np.sin(2 * np.pi * np.cumsum(620 + 60 * i + 1500 * np.exp(-x / 0.05)) / RATE) * env(len(x), 0.001, 0.07)
+        save("cut_%d" % i, twang + 0.6 * band(noise(0.55), 2500, 8000) * env(len(x), 0.001, 0.03) + 0.4 * pluck(note(12 + i), 0.55, 0.9), -5, 0.25)
+        thump = np.sin(2 * np.pi * np.cumsum(44 + 85 * np.exp(-x / 0.035) + 3 * i) / RATE) * env(len(x), 0.003, 0.13)
+        save("thud_%d" % i, thump * 1.3 + band(noise(0.55), 180, 1500) * env(len(x), 0.004, 0.10) * 0.8, -2, 0.22)
+        rustle = band(noise(0.55), 1200, 5200) * env(len(x), 0.01, 0.09) * (1 + 0.6 * np.sin(2 * np.pi * 31 * x))
+        boing = np.sin(2 * np.pi * np.cumsum(120 + 170 * (1 - np.exp(-x / 0.10)) + 9 * i) / RATE) * env(len(x), 0.004, 0.10)
+        save("hay_%d" % i, rustle * 0.9 + boing * 0.7, -6)
+        planks = np.zeros(int(0.6 * RATE))
+        for k in range(5):
+            at = int((0.0 if k == 0 else rng.uniform(0.02, 0.3)) * RATE)
+            hit = drum(rng.uniform(170, 420), 0.2, 0.15, 2.6) * (1.0 if k == 0 else rng.uniform(0.2, 0.6))
+            planks[at:at + len(hit)] += hit[: len(planks) - at]
+        save("wood_%d" % i, planks, -5, 0.2)
+        crack = np.zeros(int(0.5 * RATE))
+        for k in range(9):
+            at = int(rng.random() ** 1.4 * 0.36 * RATE)
+            tick = band(rng.standard_normal(1400), 350, 2600) * np.exp(-np.arange(1400) / rng.uniform(120, 420))
+            crack[at:at + 1400] += tick * rng.uniform(0.3, 1.0)
+        save("crack_%d" % i, crack, -7, 0.2)
+        save("whoosh_%d" % i, sweep(0.62, 300 + 40 * i, 2700 + 300 * i, 0.42, 0.20), -4, 0.2)
+    x = t(0.75)
+    slide = np.sin(2 * np.pi * np.cumsum(820 * np.exp(-x / 0.45)) / RATE) * env(len(x), 0.002, 0.18)
+    save("snap", slide * 0.7 + 0.8 * band(noise(0.75), 1800, 7000) * env(len(x), 0.001, 0.02) + 0.5 * pluck(note(3), 0.75, 0.6), -5, 0.25)
+    ruins = np.pad(drum(62, 0.8, 0.7, 2.0), (0, int(0.4 * RATE)))
+    for k in range(12):
+        at = int(rng.random() * 0.8 * RATE)
+        hit = drum(rng.uniform(70, 190), 0.25, 0.5, 2.2) * rng.uniform(0.2, 0.6)
+        ruins[at:at + len(hit)] += hit
+    save("rubble", ruins, -4, 0.25, HALL, 0.8)
+    # The lasso: three turns through the air, then a whip of rope.
+    spin = np.zeros(int(1.0 * RATE))
+    for k in range(4):
+        turn = sweep(0.26, 380 + 60 * k, 1500 + 160 * k, 0.5, 0.22)
+        at = int(k * 0.23 * RATE)
+        spin[at:at + len(turn)] += turn[: len(spin) - at] * (0.6 + 0.13 * k)
+    save("lasso_spin", spin, -8, 0.15)
+    save("lasso_throw", sweep(0.5, 420, 3000, 0.35, 0.22), -6, 0.2)
+    x = t(0.4)
+    save("lasso_hit", np.sin(2 * np.pi * np.cumsum(260 - 150 * x / 0.4) / RATE) * env(len(x), 0.003, 0.08) + band(noise(0.4), 500, 2400) * env(len(x), 0.003, 0.05), -4)
+    laugh = tuple((0.05 + 0.19 * k, 0.17 + 0.19 * k, "a", "a") for k in range(6))
+    save("laugh", crowd(laugh, 1.35, 2, 105, 135), -7, 0.3, HALL, 0.8)
+    # A shell horn opens a duel, a rising call announces each strike.
+    x = t(1.9)
+    glide = 1 - 0.12 * np.exp(-x / 0.12)
+    horn = sum(size * np.sin(2 * np.pi * np.cumsum(146.83 * h * glide) / RATE + h) for h, size in ((1, 1.0), (2, 0.8), (3, 0.55), (4, 0.32), (5, 0.2), (6, 0.1)))
+    horn *= np.clip(x / 0.12, 0, 1) * np.clip((1.9 - x) / 0.6, 0, 1) * (1 + 0.08 * np.sin(2 * np.pi * 5 * x))
+    save("horn", horn, -6, 0.4, HALL, 1.2, 24000)
+    x = t(0.45)
+    save("strike", np.sin(2 * np.pi * np.cumsum(420 + 700 * x / 0.45) / RATE) * env(len(x), 0.02, 0.16) * 0.7 + sweep(0.45, 700, 2600, 0.4, 0.25) * 0.4, -9, 0.2)
+    win = np.zeros(int(2.6 * RATE))
+    for k, st in enumerate((10, 12, 13, 15, 17, 20)):
+        ring = bell(note(st), 1.6, GLASS)
+        at = int(k * 0.13 * RATE)
+        win[at:at + len(ring)] += ring
+    for at in (0.0, 0.13, 0.26, 0.39, 0.65):
+        hit = drum(110, 0.5, 0.4, 1.2)
+        a = int(at * RATE)
+        win[a:a + len(hit)] += hit * 1.2
+    save("victory", win, -6, 0.35, HALL, 1.0, 32000)
+
+
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
     if f.endswith((".ogg", ".wav")):
@@ -355,5 +472,6 @@ for f in os.listdir(OUT):
 music()
 loops()
 effects()
+adventure()
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".wav")))
 print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".wav"))]), total / 1048576))

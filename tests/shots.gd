@@ -4,6 +4,7 @@ extends SceneTree
 ## Usage: tools/shots.sh [--part=0 --parts=4] [--only=name,name]
 
 const DT: float = 1.0 / 120.0
+const Copies: GDScript = preload("res://tests/test_avoidable.gd")
 
 var game: Game
 var bot: Bot
@@ -47,6 +48,7 @@ func _all() -> void:
 	await _riding()
 	await _menus()
 	await _shapes()
+	await _moments()
 	print("SHOTS %d saved" % _count)
 	game.queue_free()
 	await create_timer(0.5).timeout
@@ -210,6 +212,147 @@ func _shapes() -> void:
 		var r: RiderSim = game.run.rider
 		await _crop("zoom_dune", Vector2(r.x + 14.0, game.run.terrain.y_at(r.x + 14.0)))
 		await _crop("zoom_rider", Vector2(r.x, r.y - 1.0))
+
+
+## The new moments of the upgrade, eight frames each, for docs/FUN_REVIEW.md.
+func _moments() -> void:
+	await _moment("strip_launch", ["go_drop", "lip_leap", "lip_leap"], SimEvents.Type.LAUNCH, 0.35, 0.2, 0, 2)
+	await _moment("strip_route", ["go_lip", "route_roofs"], SimEvents.Type.ROOF_ON, 0.9, 0.5, 0, 2)
+	await _moment("strip_ropes", ["go_lip", "route_ropes"], SimEvents.Type.ROPE_ON, 0.9, 0.5, 1, 1)
+	await _moment("strip_near", ["go_lip", "rock_dance", "beam_rock"], SimEvents.Type.NEAR_MISS, 0.4, 0.12, 0, 1)
+	await _moment("strip_cut", ["go_kite", "kite_crest", "kite_crest"], SimEvents.Type.CUT, 0.75, 0.2, 0, 2)
+	await _moment("strip_snap", ["go_twin", "lip_awning", "kite_crest"], SimEvents.Type.SNAP, 0.6, 0.2, 0, 1, "loose")
+	await _moment("strip_hunter", ["go_kite", "kite_hunt"], SimEvents.Type.HUNT, 0.2, 0.3, 0, 2)
+	await _moment("strip_duel", ["go_kite"], SimEvents.Type.DUEL_WON, 1.5, 0.35, 0, 2, "bot", 9)
+	await _moment("strip_duel_start", ["go_kite"], SimEvents.Type.DUEL_STRIKE, 1.6, 0.4, 2, 1, "bot", 9)
+	await _moment("strip_duel_lost", ["go_kite"], SimEvents.Type.DUEL_LOST, 0.3, 0.35, 0, 1, "none", 9)
+	await _moment("strip_perfect", ["go_drop", "lip_leap"], SimEvents.Type.LAND_PERFECT, 0.25, 0.08, 0, 1)
+	await _moment("strip_sloppy", ["go_drop", "lip_leap"], SimEvents.Type.LAND_SLOPPY, 0.35, 0.16, 0, 2, "late")
+	await _moment("strip_beam", ["go_lip", "beam_gate"], SimEvents.Type.BEAM, 0.9, 0.2, 0, 2)
+	await _moment("strip_cart", ["go_lip", "cart_road"], SimEvents.Type.CART, 0.8, 0.2, 0, 1, "hay")
+	await _moment("strip_break", ["go_twin", "rope_rocks", "rock_dance"], SimEvents.Type.ROCK_BREAK, 0.5, 0.15, 0, 1, "idle")
+	await _moment("strip_crumble", ["go_lip", "crumble_shelf"], SimEvents.Type.CRUMBLE_CRACK, 0.35, 0.2, 1, 1, "none")
+	await _moment("strip_lasso", ["go_lip"], SimEvents.Type.LASSO_MISS, 1.35, 0.22, 0, 2, "bot", 0)
+	await _moment("strip_shortcut", ["go_lip"], SimEvents.Type.SHORTCUT_PASSED, 1.7, 0.28, 0, 1, "bot", 1)
+	await _moment("strip_second", ["go_lip"], SimEvents.Type.SECOND_RIDER, 0.9, 0.35, 2, 1, "slow", 2)
+
+
+## Looks for the event in a copy of the run, then lets the real game replay
+## the same button presses and takes pictures around that moment.
+func _moment(name: String, plan: Array, event: SimEvents.Type, lead: float, gap: float, region: int, time: int, player: String = "bot", special: int = -1) -> void:
+	if not _mine(name):
+		return
+	await _title(time)
+	game.profile.knows_jump = true
+	game.profile.knows_flip = true
+	game.profile.knows_string = name != "strip_cut"
+	game._held_region = region
+	game._held_weather = 0
+	game.next_plan = PackedStringArray(plan)
+	game.ui.title.close()
+	for s: int in range(1, 160):
+		var inputs: PackedByteArray = PackedByteArray()
+		_stage(s, special)
+		var found: int = _scout(Copies.copy_run(game.run), event, player, s, inputs)
+		if found < 0:
+			continue
+		_stage(s, special)
+		for i: int in 40:
+			game.view.update(1.0 / 60.0, 1.0)
+		while _steps() < found - int(lead / DT):
+			_replay(inputs)
+		await _strip(name, func() -> void:
+			for i: int in int(gap / DT):
+				_replay(inputs))
+		return
+	print("SHOTS WARNING: moment not found for " + name)
+
+
+func _stage(s: int, special: int) -> void:
+	game.next_seed = s
+	game._new_run(false)
+	game.mode = Game.Mode.RUN
+	game.ui.hud.open()
+	var run: RunSim = game.run
+	if special >= 0:
+		run.rider.place(1000.0 if special < 9 else 300.0, 21.0)
+		run.terrain.ensure(run.rider.x + RunSim.GENERATE_AHEAD, run.rider.x)
+		if special < 9:
+			run.chaser.start(run.rider, special)
+		else:
+			run.duel.start(run.rider, 0)
+		game.view.show_run(run, 0.0)
+
+
+## Plays the copy and writes down every press. Returns the step of the event.
+func _scout(run: RunSim, event: SimEvents.Type, player: String, s: int, inputs: PackedByteArray) -> int:
+	var scout: Bot = Bot.new(s, 0.0 if player == "loose" else 0.8)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = s
+	var hold: int = rng.randi_range(20, 150)
+	var armed: bool = false
+	var near: float = rng.randf_range(8.0, 34.0)
+	if player == "hay":
+		hold = rng.randi_range(3, 40)
+	var found: int = -1
+	for i: int in 120 * 45:
+		var ribbons: int = run.tricks.ribbons
+		if player == "late" and ribbons >= 2 and run.rider.is_flying():
+			armed = true
+		if player == "idle" and ribbons >= 2 and run.rider.is_grounded():
+			armed = true
+		if player == "hay" and not armed:
+			for e: Element in run.terrain.elements:
+				if e.kind == Element.Kind.CART and e.x0 > run.rider.x and e.x0 - run.rider.x < near and run.rider.is_grounded():
+					armed = true
+		if not armed:
+			if player != "none" and (player != "slow" or i % 120 < 60):
+				scout.step(run, run.rider.x + maxf(run.rider.vx * CameraRig.SEE_AHEAD, 23.0))
+			elif scout.held:
+				scout.held = false
+		else:
+			# From here on a clumsy player: one hold of the wrong length, or none.
+			var want: bool = player != "idle" and hold > 0
+			scout.pressed = want and not scout.held
+			scout.released = scout.held and not want
+			scout.held = want
+			hold -= 1
+		inputs.append(int(scout.pressed) | (int(scout.released) << 1) | (int(scout.held) << 2))
+		run.step(scout.pressed, scout.released, scout.held)
+		for k: int in run.events.count:
+			if run.events.types[k] == event and found < 0:
+				if (event == SimEvents.Type.SNAP or event == SimEvents.Type.LAND_SLOPPY) and ribbons < 2:
+					return -1
+				# The very first crest is small, show one at full speed.
+				if event == SimEvents.Type.LAUNCH and run.rider.x < 130.0:
+					continue
+				found = i
+		run.events.clear()
+		if player == "slow":
+			# Both camels close enough to be seen.
+			var chaser: ChaserSim = run.chaser
+			found = -1
+			if chaser.has_second() and run.rider.x - minf(chaser.x, chaser.second_x) < 15.0:
+				return i
+		if run.rider.state == RiderSim.State.CRASH:
+			return found
+		if found >= 0 and i > found + 200:
+			return found
+	return -1
+
+
+func _steps() -> int:
+	return roundi(game.run.time / DT)
+
+
+func _replay(inputs: PackedByteArray) -> void:
+	var i: int = _steps()
+	var b: int = inputs[i] if i < inputs.size() else 0
+	game._pressed = b & 1 != 0
+	game._released = b & 2 != 0
+	game._held = b & 4 != 0
+	# A hair less than one step, so there are never two steps in one tick.
+	game.tick(DT * 0.999)
 
 
 # --------------------------------------------------------------- helpers

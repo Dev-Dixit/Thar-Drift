@@ -9,6 +9,14 @@ const MODE_NAMES: PackedStringArray = ["loading", "title", "run", "pause", "resu
 const LOADING_TIME: float = 1.2
 const RESULT_DELAY: float = 0.45
 const EASE_OUT_TIME: float = 1.7
+## Only how time is shown changes, the simulation runs the same steps.
+const FREEZE_TIME: float = 0.05
+const SLOW_TIME: float = 0.3
+const SLOW_PACE: float = 0.35
+const KITE_CUT: Color = Color("#FFE45C")
+const LOST: Color = Color("#FF9A84")
+const STRING_HINT: String = "Flip through the string"
+const PRIZE_FLOWERS: int = 200
 
 var mode: Mode = Mode.LOADING
 var tuning: Tuning
@@ -25,6 +33,8 @@ var kites: Array = []
 var script_ms: float = 0.0
 ## Tests set this to choose the world, 0 means random.
 var next_seed: int = 0
+## The first pieces of the ground, also for tests. Empty means an opening.
+var next_plan: PackedStringArray = PackedStringArray()
 var save_path: String = Profile.DEFAULT_PATH
 var auto_pause: bool = true
 var started_at: int = 0
@@ -49,6 +59,10 @@ var _held_time: int = -1
 var _held_weather: int = -1
 var _held_region: int = -1
 var _run_number: int = 0
+var _freeze: float = 0.0
+var _warned_lasso: bool = false
+var _had_ribbons: bool = false
+var _slow: float = 0.0
 
 
 func _ready() -> void:
@@ -145,7 +159,7 @@ func _new_run(at_title: bool, calm: bool = false) -> void:
 	if _run_number > 0 and run != null and not at_title:
 		start = run.ambience.day_time
 	_run_number += 1
-	run = RunSim.new(seed_value, tuning, start, _held_region)
+	run = RunSim.new(seed_value, tuning, start, _held_region, next_plan)
 	run.set_calm(calm)
 	run.set_rider(_entry(riders, profile.rider))
 	run.rider.glide_factor = 1.0 + float(profile.glide_level) / 6.0
@@ -159,9 +173,35 @@ func _new_run(at_title: bool, calm: bool = false) -> void:
 	_title_goal = 1.0 if at_title else 0.0
 	_steps_owed = 0.0
 	_over_time = 0.0
+	_freeze = 0.0
+	_slow = 0.0
+	ui.clear_shouts()
 	_let_go()
+	view.prize = _prize_kite()
 	view.show_run(run, _title_goal)
 	view.update(0.0, 1.0)
+
+
+## The kite the master flies: the next one she has not won yet.
+func _prize_kite() -> Dictionary:
+	var last: Dictionary = kites[0]
+	for entry: Dictionary in kites:
+		if int(entry["price"]) < 0:
+			last = entry
+			if not profile.kites.has(entry["id"]):
+				return entry
+	return last
+
+
+func _win_kite() -> void:
+	var entry: Dictionary = view.prize
+	if profile.kites.has(entry["id"]):
+		profile.flowers += PRIZE_FLOWERS
+		ui.toast("You beat him again! +%d marigolds" % PRIZE_FLOWERS)
+	else:
+		profile.kites.append(String(entry["id"]))
+		ui.toast("You won his kite: %s" % entry["name"])
+	profile.save()
 
 
 func _hold_sky() -> void:
@@ -266,9 +306,10 @@ func tick(dt: float) -> void:
 	else:
 		if auto_pause and mode == Mode.RUN and _is_upright():
 			pause_run()
-		_simulate(dt)
+		var shown: float = _pace(dt)
+		_simulate(shown)
 		view.held = _held
-		view.update(dt, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
+		view.update(shown, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
 		_after_step(dt)
 		sound.react(run.events, run.rider.state == RiderSim.State.CRASH)
 		if view.has_thunder():
@@ -282,6 +323,35 @@ func tick(dt: float) -> void:
 	ui.tick(dt)
 	ui.debug.tick(dt, script_ms, run)
 	_tell_page(dt)
+
+
+## Freezes and slow motion for the best moments. Returns the time to show.
+func _pace(dt: float) -> float:
+	var left: float = dt
+	var used: float = minf(_freeze, left)
+	_freeze -= used
+	left -= used
+	used = minf(_slow, left)
+	_slow -= used
+	return left - used + used * SLOW_PACE
+
+
+func _slow_down(freeze: float, slow: float) -> void:
+	if not profile.reduced_motion and not run.calm:
+		_freeze = maxf(_freeze, freeze)
+		_slow = maxf(_slow, slow)
+
+
+## A calm ride stays quiet: no big words there.
+func _say(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40) -> void:
+	if not run.calm:
+		ui.shout(words, at, color, size)
+
+
+## Where words about Mira go on the screen.
+func _beside(x: float, y: float) -> Vector2:
+	var unit: float = view.get_viewport_rect().size.x / view.camera.width
+	return Vector2(run.rider.x - view.camera.left() + x, run.rider.y - view.camera.top() + y) * unit
 
 
 ## A phone held upright shows the "turn your phone" page instead of the game.
@@ -303,11 +373,62 @@ func _after_step(dt: float) -> void:
 	if mode != Mode.RUN:
 		return
 	ui.hud.show_run(dt, run)
+	ui.hud.show_guard(dt, run.chaser, run.rider.x, view.camera.left())
 	_teach()
+	var banked: int = 0
+	var perfect: bool = false
+	for i: int in run.events.count:
+		if run.events.types[i] == SimEvents.Type.BANK:
+			banked += int(run.events.values[i])
+		perfect = perfect or run.events.types[i] == SimEvents.Type.LAND_PERFECT
 	for i: int in run.events.count:
 		match run.events.types[i]:
-			SimEvents.Type.LAND_CLEAN, SimEvents.Type.LAND_PERFECT, SimEvents.Type.LAND:
-				_buzz(18 if run.events.values[i] < 9.0 else 30, 0.35)
+			SimEvents.Type.LAND_PERFECT:
+				_slow_down(FREEZE_TIME, 0.0)
+				_buzz(40, 0.6)
+				_say("Perfect!  +" + Style.number(banked) if banked >= 100 else "Perfect!", _beside(5.8, -3.4), Style.MARIGOLD)
+			SimEvents.Type.LAND_CLEAN, SimEvents.Type.LAND:
+				_buzz(18 if run.events.values[i] < Sound.HARD else 45, 0.35 if run.events.values[i] < Sound.HARD else 0.7)
+			SimEvents.Type.LAND_SLOPPY:
+				_buzz(60, 0.6)
+				_say("Sloppy! Ribbons lost" if _had_ribbons else "Sloppy!", _beside(5.8, -3.4), LOST)
+			SimEvents.Type.BANK:
+				if banked >= 100 and not perfect:
+					_say("+" + Style.number(banked), _beside(5.8, -3.4))
+			SimEvents.Type.NEAR_MISS:
+				_slow_down(0.0, SLOW_TIME)
+				_buzz(25, 0.5)
+				_say("Close call!", _beside(5.4, -3.4), Style.MARIGOLD)
+			SimEvents.Type.CUT:
+				_slow_down(0.0, SLOW_TIME)
+				_buzz(50, 0.7)
+				_say("Kai po che!", _beside(7.0, -4.2), KITE_CUT, 58)
+			SimEvents.Type.DUEL_CUT:
+				_slow_down(0.0, SLOW_TIME)
+				_buzz(50, 0.7)
+				_say("Kai po che!  %d of %d" % [int(run.events.values[i]), DuelSim.NEEDED], _beside(7.0, -4.2), KITE_CUT, 58)
+			SimEvents.Type.SNAP:
+				_buzz(60, 0.6)
+				_say("Cut! Ribbons lost", _beside(6.2, -3.6), LOST)
+			SimEvents.Type.SPEND:
+				_say("-%d ribbons" % int(run.events.values[i]), _beside(5.0, -3.2), LOST, 34)
+			SimEvents.Type.LASSO_SPIN:
+				_say("Jump the lasso!" if not _warned_lasso else "Lasso!", _beside(5.5, -4.0), LOST)
+				_warned_lasso = true
+			SimEvents.Type.LASSO_HIT:
+				_buzz(60, 0.6)
+			SimEvents.Type.LASSO_MISS:
+				_say("Missed!", _beside(4.4, -3.4))
+			SimEvents.Type.SHORTCUT:
+				ui.toast("He took a short cut! Jump over him", true)
+			SimEvents.Type.SECOND_RIDER:
+				ui.toast("He brought a friend!", true)
+			SimEvents.Type.DUEL_ON:
+				ui.toast("Kite master! Cut his string 3 times", true)
+			SimEvents.Type.DUEL_WON:
+				_win_kite()
+			SimEvents.Type.DUEL_LOST:
+				ui.toast("Ha ha! Maybe next time", true)
 			SimEvents.Type.CRASH:
 				_buzz(90, 0.7)
 			SimEvents.Type.BELL:
@@ -326,9 +447,10 @@ func _after_step(dt: float) -> void:
 		_over_time += dt
 		if _over_time >= RESULT_DELAY:
 			_finish_run()
+	_had_ribbons = run.tricks.ribbons > 0
 
 
-## Two hints in the world, only until each has been done once.
+## Three hints in the world, only until each has been done once.
 func _teach() -> void:
 	var words: String = ""
 	var rider: RiderSim = run.rider
@@ -344,12 +466,27 @@ func _teach() -> void:
 			profile.save()
 		elif rider.state == RiderSim.State.AIR and run.terrain.y_at(rider.x) - rider.y > 1.2:
 			words = "Hold to flip"
+	elif not profile.knows_string and not run.calm:
+		words = _string_hint()
 	if words == "":
 		ui.hint("", Vector2.ZERO)
 		return
-	var unit: float = view.get_viewport_rect().size.x / view.camera.width
-	var at: Vector2 = Vector2(rider.x - view.camera.left() + 3.2, rider.y - view.camera.top() - 2.6) * unit
-	ui.hint(words, at)
+	# The string stays free of words: its hint sits on the sand below her.
+	ui.hint(words, _beside(3.2, 4.4 if words == STRING_HINT else -2.6))
+
+
+## Shown while the very first rival is near, then never again.
+func _string_hint() -> String:
+	for e: Element in run.terrain.elements:
+		if e.kind != Element.Kind.RIVAL or e.x0 > run.rider.x + 34.0:
+			continue
+		if e.used and e.x1 > run.rider.x - 20.0:
+			profile.knows_string = true
+			profile.save()
+			return ""
+		if not e.used:
+			return STRING_HINT
+	return ""
 
 
 func _buzz(ms: int, strength: float) -> void:
@@ -451,7 +588,7 @@ func _choose_kite(id: String) -> void:
 	var entry: Dictionary = _entry(kites, id)
 	var price: int = entry["price"]
 	if not profile.kites.has(id):
-		if price > profile.flowers:
+		if price < 0 or price > profile.flowers:
 			return
 		profile.flowers -= price
 		profile.kites.append(id)

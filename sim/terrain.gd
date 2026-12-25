@@ -76,7 +76,7 @@ func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray
 		_openings = data["openings"]
 	for piece: Dictionary in _piece_cache:
 		_by_name[piece["name"]] = piece
-	_plan = plan
+	_plan = plan.duplicate()
 	if plan.is_empty():
 		_plan = PackedStringArray(_openings[_rng_shape.randi_range(0, _openings.size() - 1)])
 	_next_post = _rng_shape.randf_range(880.0, 1040.0)

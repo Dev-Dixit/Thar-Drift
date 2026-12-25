@@ -241,6 +241,65 @@ static func guard_post() -> ArrayMesh:
 	return s.build()
 
 
+## A low gate: safe to ride under, bad to jump into. Bar from 2.5 to 3.0 m.
+static func beam(variant: int) -> ArrayMesh:
+	var s: Shape = Shape.new()
+	for x: float in [-1.15, 1.15]:
+		s.limb(Vector2(x, 0.6), Vector2(x, -3.35), 0.13, 0.11, WOOD, WOOD.darkened(0.25))
+		s.ellipse(Vector2(x, -3.45), 0.16, 0.13, MARIGOLD, Color.TRANSPARENT, 0.0, 12)
+	for k: int in 6:
+		s.rect(-1.5 + 0.5 * float(k), -3.06, 0.51, 0.52, CRIMSON if k % 2 == 0 else CREAM, CRIMSON.darkened(0.2) if k % 2 == 0 else CREAM.darkened(0.15))
+	# Fringe and little bells show how low it is.
+	for k: int in 7:
+		var x: float = -1.2 + 0.4 * float(k)
+		s.point_sway = PackedInt32Array([0, 0, 2])
+		s.poly(PackedVector2Array([Vector2(x - 0.15, -2.55), Vector2(x + 0.15, -2.55), Vector2(x, -2.27)]), CLOTHS[(k + variant) % CLOTHS.size()])
+	return s.build()
+
+
+## A cart piled with hay, top at 1.35 m. The wheels are separate and turn.
+static func hay_cart() -> ArrayMesh:
+	var s: Shape = Shape.new()
+	var hay: PackedVector2Array = PackedVector2Array()
+	for k: int in 13:
+		var a: float = PI + PI * float(k) / 12.0
+		hay.append(Vector2(cos(a) * 1.55, -0.68 + sin(a) * (0.76 + 0.06 * float(k % 2))))
+	s.poly(hay, Color("#F2CF72"), Color("#C98F3C"))
+	for k: int in 9:
+		var x: float = -1.2 + 0.3 * float(k)
+		s.stroke(PackedVector2Array([Vector2(x, -0.78), Vector2(x + 0.10, -1.0), Vector2(x + 0.28, -1.12 - 0.05 * float(k % 3))]), 0.045, 0.015, Color("#FFE8A0"))
+	s.poly(PackedVector2Array([Vector2(-1.6, -0.82), Vector2(1.6, -0.82), Vector2(1.45, -0.42), Vector2(-1.45, -0.42)]), Color("#9A5B38"), Color("#6E4636"))
+	s.stroke(PackedVector2Array([Vector2(-1.5, -0.62), Vector2(0, -0.60), Vector2(1.5, -0.62)]), 0.05, 0.05, MARIGOLD)
+	s.limb(Vector2(-1.4, -0.55), Vector2(-2.5, -0.30), 0.06, 0.05, WOOD)
+	return s.build()
+
+
+static func wheel() -> ArrayMesh:
+	var s: Shape = Shape.new()
+	s.ellipse(Vector2.ZERO, 0.46, 0.46, Color("#4F2F2B"), Color.TRANSPARENT, 0.0, 28)
+	s.ellipse(Vector2.ZERO, 0.36, 0.36, Color("#B9825A"), Color.TRANSPARENT, 0.0, 24)
+	for k: int in 3:
+		var d: Vector2 = Vector2.from_angle(PI * float(k) / 3.0) * 0.38
+		s.limb(-d, d, 0.045, 0.045, Color("#4F2F2B"))
+	s.ellipse(Vector2.ZERO, 0.10, 0.10, MARIGOLD, Color.TRANSPARENT, 0.0, 12)
+	return s.build()
+
+
+## The little tower a kite flyer stands on. Its top is at 0, 1.65 m high.
+static func flyer_tower() -> ArrayMesh:
+	var s: Shape = Shape.new()
+	s.rect(-1.0, 0.0, 2.0, 3.4, STONE_LIGHT, STONE_SHADE)
+	# Deep enough for every slope: the sand hides the rest.
+	s.rect(-1.0, 3.38, 2.0, 7.0, STONE_SHADE)
+	s.rect(-1.18, -0.06, 2.36, 0.26, STONE_LIGHT.lightened(0.1), STONE)
+	s.poly(Shape.arch(-0.36, 0.52, 0.72, 1.6), STONE_DARK)
+	for k: int in 5:
+		s.point_sway = PackedInt32Array([0, 0, 1])
+		var x: float = -0.92 + 0.46 * float(k)
+		s.poly(PackedVector2Array([Vector2(x - 0.17, 0.2), Vector2(x + 0.17, 0.2), Vector2(x, 0.48)]), CLOTHS[k])
+	return s.build()
+
+
 # ------------------------------------------------ silhouettes for the layers
 # Tones here are brightness only: the layer gives them their colour.
 

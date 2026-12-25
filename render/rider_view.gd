@@ -150,7 +150,7 @@ static func _draw_figure(entry: Dictionary) -> ArrayMesh:
 
 
 func landed(force: float) -> void:
-	_pose_v[0] -= clampf(force * 0.42, 0.0, 5.0)
+	_pose_v[0] -= clampf(force * 0.42, 0.0, 5.0) + clampf((force - 12.0) * 0.5, 0.0, 3.5)
 
 
 func hopped() -> void:

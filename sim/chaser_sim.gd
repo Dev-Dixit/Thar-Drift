@@ -16,6 +16,8 @@ const CATCH_GAP: float = 1.6
 ## While she flies he stays a little behind, so a landing is never the end.
 const AIR_GAP: float = 4.5
 const PATIENCE: float = 28.0
+## Close enough to be in the picture when he starts to swing.
+const THROW_GAP: float = 18.0
 const SPIN_TIME: float = 0.9
 const FLY_TIME: float = 0.45
 ## She clears the camel in front if her board is this high.
@@ -169,7 +171,7 @@ func _throw(dt: float, rider: RiderSim) -> void:
 	var gap: float = rider.x - x
 	if lasso < 0.0:
 		lasso = minf(lasso + dt, -0.001)
-		if lasso > -0.002 and gap < 26.0 and gap > 4.0 and _is_clear(rider.x, 6.0, rider.x + rider.vx * 1.9):
+		if lasso > -0.002 and gap < THROW_GAP and gap > 4.0 and _is_clear(rider.x, 6.0, rider.x + rider.vx * 1.9):
 			lasso = 0.0
 			_events.add(SimEvents.Type.LASSO_SPIN)
 		return
@@ -236,8 +238,12 @@ func _take_short_cut(dt: float, rider: RiderSim, stats: RunStats) -> bool:
 	return true
 
 
-## Even sand without a lip, where nobody is thrown into him by surprise.
+## Even sand without a lip, where nobody is thrown into him by surprise, and
+## without a rival's string: one question at a time.
 func _is_plain(from: float, to: float) -> bool:
+	for e: Element in _terrain.elements:
+		if e.kind == Element.Kind.RIVAL and e.x1 > from - 34.0 and e.x0 < to + 10.0:
+			return false
 	for lip: Vector2 in _terrain.lips:
 		if lip.y > from - 34.0 and lip.x < to:
 			return false

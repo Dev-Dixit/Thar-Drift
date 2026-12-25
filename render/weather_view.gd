@@ -3,14 +3,18 @@ extends RefCounted
 ## Screen-wide weather: dust behind and in front, blowing sand and rain.
 
 const STREAKS: int = 170
+const RUSH_FROM: float = 28.0
 
 var back: MeshInstance2D = MeshInstance2D.new()
 var front: MeshInstance2D = MeshInstance2D.new()
 var sand: MeshInstance2D = MeshInstance2D.new()
 var rain: MeshInstance2D = MeshInstance2D.new()
+## Thin lines of wind that show how fast she is above RUSH_FROM.
+var rush: MeshInstance2D = MeshInstance2D.new()
 var flash: float = 0.0
 ## True only in the frame in which lightning starts.
 var struck: bool = false
+var _rush: float = 0.0
 var _flash_wait: float = 6.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -21,7 +25,7 @@ func _init(quad: ArrayMesh) -> void:
 		node.mesh = quad
 		node.material = _material("veil")
 	var drops: ArrayMesh = _streak_mesh()
-	for node: MeshInstance2D in [sand, rain]:
+	for node: MeshInstance2D in [sand, rain, rush]:
 		node.mesh = drops
 		node.material = _material("streaks")
 
@@ -89,6 +93,16 @@ func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shi
 	r.set_shader_parameter("velocity", Vector2(-260.0, 1250.0) * screen.y / 720.0)
 	r.set_shader_parameter("streak", Vector2(46.0, 2.2) * screen.y / 720.0)
 	r.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#DCE9F5"), 0.7), 0.40))
+	var fast: float = clampf((rider.speed - RUSH_FROM) / 7.0, 0.0, 1.0) if rider.state != RiderSim.State.CRASH else 0.0
+	_rush = move_toward(_rush, fast * (0.4 if calm_light else 1.0), dt * 2.5)
+	rush.visible = _rush > 0.01
+	var w: ShaderMaterial = rush.material
+	w.set_shader_parameter("area", screen)
+	w.set_shader_parameter("amount", 0.05 + 0.22 * _rush)
+	w.set_shader_parameter("shift", shift * 1.6)
+	w.set_shader_parameter("velocity", Vector2(-1500.0, 1500.0 * tan(rider.angle) * -0.35 if rider.is_grounded() else 0.0) * screen.y / 720.0)
+	w.set_shader_parameter("streak", Vector2(190.0 + 170.0 * _rush, 2.6) * screen.y / 720.0)
+	w.set_shader_parameter("color", Color(Color("#FFF6E4"), 0.55 * _rush))
 	# Distant lightning: a soft glow in the clouds, never a hard flash.
 	struck = false
 	flash = maxf(flash - dt * 1.6, 0.0)

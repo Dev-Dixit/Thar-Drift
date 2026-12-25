@@ -28,9 +28,21 @@ Choices made while building, with the reason. Newest at the bottom.
 
 ## Round 1 of the upgrade
 
+Where these disagree with decisions 1 to 23, these win.
+
 ### Old checks that were replaced
 24. **Terrain bend:** still under 0.14 per metre, but up to 0.22 inside the marked lips. The upgrade (U1) allows this for lips only. The check for visible corners is unchanged and still covers the lips.
 25. **First danger from 120 m instead of 250 m,** as U2 asks. The second rock of a pair is not measured against its partner: U2 wants pairs that are cleared with one long jump, so the pair is one obstacle with one answer. Everything else still keeps 0.9 s at top speed.
 26. **Bot: 2,000 m on at least 55 of 100 seeds** instead of 90, as section 4 says, because the new game has real dangers. The other half of the new rule is the check `avoidable`: whenever the bot falls, the run is wound back and other timings of the button are tried until one gets past that place. A fall with no way out fails the check.
 27. **Speed change in one step:** still under 1.2 m/s everywhere on the ground and in the air. The moment of touching down is measured on its own, under 8 m/s, because U1 asks for pumping: landing on a downhill turns the fall into speed.
 28. **Rocks and boost:** the old check wanted a boost to break rocks. U3 says boost alone gives no protection and breaking costs 2 ribbons, so the check now tests exactly that.
+
+### New choices
+29. **A wider picture than asked.** She sees 1.5 seconds ahead, more than the 1.2 seconds U1 asks for, because the picture widens a moment later than she speeds up. The bot check measures 1.22 s in the worst case.
+30. **Freezes and slow motion only stretch the time that is shown.** The simulation runs the same steps, so a replay is identical. They are off with "Reduced motion" and in Calm ride.
+31. **The guard throws his lasso only from 18 m or closer,** so the noose can be seen before it flies. While he rides outside the picture his face sits at the left edge with the distance.
+32. **His short cut needs an empty stretch:** no obstacle, no lip and no rival string near it. One question at a time.
+33. **Three prize kites, never for sale:** Tiger, New Moon and Serpent. The master always flies the next one she does not own. When she has all three a win pays 200 marigolds.
+34. **The string hint sits on the sand** below her and not beside her, where it would cover the string.
+35. **News about a danger skips the queue** of finished goals at the bottom of the screen.
+36. **The strips are replays.** A scout plays a copy of the run and writes down every press, then the real game plays the same presses while the pictures are taken. They show what a player sees, not a staged scene.

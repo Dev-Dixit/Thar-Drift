@@ -23,6 +23,13 @@ static func _draw(name: String) -> ArrayMesh:
 		"goals":
 			s.limb(Vector2(-0.30, 0.46), Vector2(-0.30, -0.46), 0.05, 0.05, c)
 			s.poly(PackedVector2Array([Vector2(-0.24, -0.46), Vector2(0.42, -0.36), Vector2(0.24, -0.16), Vector2(0.42, 0.04), Vector2(-0.24, 0.08)]), c)
+		"guard":
+			s.ellipse(Vector2(0, 0.10), 0.25, 0.28, Color("#96603C"))
+			s.ellipse(Vector2(0, -0.17), 0.42, 0.24, Color("#D8433F"), Color("#A62F35"), -0.1)
+			s.ellipse(Vector2(0.02, -0.36), 0.20, 0.13, Color("#F7A833"))
+			s.limb(Vector2(-0.16, 0.0), Vector2(-0.04, 0.04), 0.045, 0.045, Color("#2B1B26"))
+			s.limb(Vector2(0.16, 0.0), Vector2(0.04, 0.04), 0.045, 0.045, Color("#2B1B26"))
+			s.stroke(PackedVector2Array([Vector2(-0.34, 0.10), Vector2(-0.17, 0.22), Vector2(0.0, 0.18), Vector2(0.17, 0.22), Vector2(0.34, 0.10)]), 0.12, 0.12, Color("#2B1B26"))
 		"riders":
 			s.ellipse(Vector2(0, -0.24), 0.20, 0.21, c)
 			s.poly(PackedVector2Array([Vector2(-0.38, 0.42), Vector2(-0.33, 0.18), Vector2(-0.17, 0.05), Vector2(0.17, 0.05), Vector2(0.33, 0.18), Vector2(0.38, 0.42)]), c)

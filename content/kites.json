@@ -5,6 +5,9 @@
     {"id": "sunrise", "name": "Sunrise", "price": 400, "a": "#F08A3C", "b": "#FFD27A", "c": "#C63D4C", "design": "rays"},
     {"id": "nightjar", "name": "Nightjar", "price": 600, "a": "#3B4680", "b": "#C9D3F2", "c": "#E46F86", "design": "bird"},
     {"id": "mirror", "name": "Mirrorwork", "price": 900, "a": "#A62F63", "b": "#FCEBCB", "c": "#2B9C95", "design": "mirrors"},
-    {"id": "lotus", "name": "Lotus", "price": 1300, "a": "#F2A3B3", "b": "#FFF3E6", "c": "#5E9B76", "design": "lotus"}
+    {"id": "lotus", "name": "Lotus", "price": 1300, "a": "#F2A3B3", "b": "#FFF3E6", "c": "#5E9B76", "design": "lotus"},
+    {"id": "tiger", "name": "Tiger", "price": -1, "a": "#F28C1E", "b": "#2A1626", "c": "#FCEBCB", "design": "tiger"},
+    {"id": "moon", "name": "New Moon", "price": -1, "a": "#1E2A6B", "b": "#FFE9B0", "c": "#FFFFFF", "design": "moon"},
+    {"id": "serpent", "name": "Serpent", "price": -1, "a": "#8C1D40", "b": "#5FD3A3", "c": "#FFD25A", "design": "serpent"}
   ]
 }

@@ -42,6 +42,12 @@ var _elements: ElementView = ElementView.new()
 var _roadside: Roadside = Roadside.new()
 var _flock: Flock = Flock.new()
 var _chaser: ChaserView = ChaserView.new()
+var _rivals: RivalView = RivalView.new()
+var _foreground: Foreground = Foreground.new()
+var _ring: MeshInstance2D = MeshInstance2D.new()
+var _ring_time: float = 99.0
+## The kite the master of a duel flies, an entry of kites.json.
+var prize: Dictionary = {}
 var _dust: Puffs = Puffs.new(5.0, 2.2, 2.6, 0.0, 1.0)
 var _bits: Puffs = Puffs.new(13.0, 1.0, 0.7, 1.0, 0.7)
 var _halo: MeshInstance2D = MeshInstance2D.new()
@@ -72,16 +78,37 @@ func _init(tuning: Tuning) -> void:
 	var light: Shape = Shape.new()
 	light.glow(Vector2.ZERO, 4.6, Color(1.0, 0.80, 0.56, 0.34))
 	_halo.mesh = light.build()
-	for node: Node2D in [_roadside, _elements, _halo, _ground, _elements.front, _flock, _chaser, _flowers, _dust, kite_view, rider_view, _bits]:
+	_make_ring()
+	for node: Node2D in [_roadside, _elements, _rivals.towers, _halo, _ground, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _dust, kite_view, rider_view, _bits]:
 		_world.add_child(node)
 	add_child(_weather.sand)
 	add_child(_weather.rain)
+	add_child(_weather.rush)
+	add_child(_foreground)
 	add_child(_weather.front)
 
 
 func _ready() -> void:
-	for node: CanvasItem in [_weather.sand, _weather.rain, _flowers]:
+	for node: CanvasItem in [_weather.sand, _weather.rain, _weather.rush, _flowers]:
 		Shape.never_cull(node)
+
+
+## A ring of dust that runs outwards after a perfect landing.
+func _make_ring() -> void:
+	var s: Shape = Shape.new()
+	# Four halves: a closed line cannot be filled as one shape.
+	for k: int in 4:
+		var points: PackedVector2Array = PackedVector2Array()
+		var inner: bool = k > 1
+		for i: int in 25:
+			points.append(Vector2.from_angle(PI * float(i) / 24.0 + PI * float(k % 2)) * (0.80 if inner else 1.0))
+		var thick: float = 0.07 if inner else 0.16
+		s.stroke(points, thick, thick, Color(1.0, 0.95, 0.82, 0.55 if inner else 0.95))
+	_ring.mesh = s.build()
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = load("res://render/shaders/soft.gdshader")
+	_ring.material = m
+	_ring.visible = false
 
 
 static func _unit_quad() -> ArrayMesh:
@@ -120,6 +147,11 @@ func show_run(next: RunSim, title: float) -> void:
 	_elements.forget()
 	_roadside.forget()
 	_flock.forget()
+	_chaser.forget()
+	_rivals.forget(run)
+	_foreground.forget()
+	_ring_time = 99.0
+	camera.duel_y = 1.0e9
 	_dust.clear()
 	_bits.clear()
 	for layer: DuneLayer in _layers:
@@ -144,11 +176,12 @@ func update(dt: float, alpha: float) -> void:
 	var screen: Vector2 = get_viewport_rect().size
 	camera.aspect = screen.x / screen.y
 	camera.follow_chase(dt, run.chaser.state == ChaserSim.State.CHASE)
+	camera.duel_y = run.duel.kite.y if run.duel.is_active() else 1.0e9
 	if rider.state == RiderSim.State.CRASH and rider.fall == RiderSim.Fall.RAVINE:
 		camera.update(dt, run.terrain, at.x, minf(at.y, run.terrain.y_at(at.x) + 2.0), 0.0)
 	else:
 		camera.update(dt, run.terrain, at.x, at.y, rider.vx)
-	var unit: float = screen.x / camera.width
+	var unit: float = screen.x / camera.shown_width()
 	_world.scale = Vector2(unit, unit)
 	_world.position = screen * 0.5 - Vector2(camera.x, camera.y) * unit
 	_place_layers(dt, screen)
@@ -159,10 +192,18 @@ func update(dt: float, alpha: float) -> void:
 	_ground.track(at.x, rider.state == RiderSim.State.GROUND and not rider.on_water)
 	_ground.push_tracks(_world.position.x, unit)
 	_ground.update(run.terrain, left, right, false)
-	_elements.update(run.terrain, left, right, run.tuning.rope_sag)
+	_elements.update(run.terrain, left, right, run.tuning.rope_sag, dt)
 	_roadside.update(run.terrain, left)
 	_flock.update(dt, run.terrain, at, palette.colors[Palette.NEAR])
-	_chaser.update(dt, run.chaser, alpha, run.terrain)
+	_chaser.update(dt, run.chaser, alpha, run.terrain, at + Vector2(0, -0.4), rider.is_flying())
+	_rivals.update(dt, run, alpha, left, right, prize)
+	_foreground.update(camera, screen, run.seed_value, palette.colors[Palette.NEAR])
+	_ring_time += dt
+	_ring.visible = _ring_time < 0.55
+	if _ring.visible:
+		var grow: float = 1.0 - pow(1.0 - _ring_time / 0.55, 2.5)
+		_ring.scale = Vector2(0.6 + 4.4 * grow, 0.25 + 1.1 * grow)
+		_ring.modulate.a = 1.0 - _ring_time / 0.55
 	_show_flowers(left, right)
 	rider_view.update(dt, rider, at, angle, held)
 	kite_view.ceiling = camera.top() + camera.height() * 0.25 if camera.title < 0.5 else -100000.0
@@ -268,14 +309,19 @@ func _react(at: Vector2) -> void:
 	for i: int in run.events.count:
 		var value: float = run.events.values[i]
 		match run.events.types[i]:
-			SimEvents.Type.LAND, SimEvents.Type.LAND_CLEAN, SimEvents.Type.LAND_PERFECT:
+			SimEvents.Type.LAND, SimEvents.Type.LAND_CLEAN, SimEvents.Type.LAND_PERFECT, SimEvents.Type.LAND_SLOPPY:
+				if run.events.types[i] == SimEvents.Type.LAND_PERFECT:
+					_ring_time = 0.0
+					_ring.position = at + Vector2(0, 0.05)
+					_ring.rotation = run.rider.angle
+					camera.kick(1.0)
 				rider_view.landed(value)
 				camera.landing(value)
 				_burst(at, int(clampf(value * 1.3, 4.0, 24.0)), clampf(value * 0.35, 1.5, 6.0))
 			SimEvents.Type.JUMP:
 				rider_view.hopped()
 				_burst(at, 7, 2.2)
-			SimEvents.Type.ROPE_ON, SimEvents.Type.AWNING:
+			SimEvents.Type.ROPE_ON, SimEvents.Type.ROOF_ON, SimEvents.Type.AWNING:
 				rider_view.landed(8.0)
 			SimEvents.Type.FLOWER:
 				for k: int in 5:
@@ -285,9 +331,41 @@ func _react(at: Vector2) -> void:
 				for k: int in 14:
 					_bits.emit(_time, at + Vector2(_rng.randf_range(0, 1), _rng.randf_range(-0.9, 0)), Vector2(_rng.randf_range(0, 9) + run.rider.vx * 0.6, _rng.randf_range(-9, -1)), _rng.randf_range(0.08, 0.20), 0.9, tone)
 				_burst(at, 10, 3.0)
+			SimEvents.Type.CART, SimEvents.Type.CART_BREAK:
+				_scatter(at, 22, Color("#F2CF72"))
+				if run.events.types[i] == SimEvents.Type.CART_BREAK:
+					_scatter(at, 10, Props.WOOD)
+			SimEvents.Type.CRUMBLE_CRACK:
+				_burst(at, 10, 2.4)
+			SimEvents.Type.CRUMBLE:
+				_scatter(at + Vector2(-2.0, 0.6), 14, Props.STONE_LIGHT)
+			SimEvents.Type.NEAR_MISS:
+				camera.kick(0.7)
+				_burst(at + Vector2(0, 0.4), 8, 3.0)
+			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
+				camera.kick(1.3)
+				_scatter(at + Vector2(0, -1.0), 16, RivalView.STRING)
+				_scatter(at + Vector2(0, -1.0), 10, Props.CRIMSON)
+			SimEvents.Type.SNAP, SimEvents.Type.LASSO_HIT:
+				camera.crash()
+				# Her ribbons blow away one by one.
+				for k: int in 8:
+					for j: int in 3:
+						_bits.emit(_time, kite_view.kite_at + Vector2(_rng.randf_range(-1.5, 0.2), _rng.randf_range(0.2, 1.8)), Vector2(run.rider.vx * 0.55 - _rng.randf_range(2, 7), _rng.randf_range(-7, 2)), _rng.randf_range(0.10, 0.22), 1.2, KiteView.RIBBON_COLORS[k])
+			SimEvents.Type.SPEND:
+				for k: int in 12:
+					_bits.emit(_time, at + Vector2(0.4, -1.0), Vector2(run.rider.vx * 0.7 + _rng.randf_range(-4, 7), _rng.randf_range(-9, 1)), _rng.randf_range(0.08, 0.18), 0.8, KiteView.RIBBON_COLORS[k % 8])
+			SimEvents.Type.SHORTCUT:
+				_burst(Vector2(run.chaser.x, run.terrain.y_at(run.chaser.x)), 16, 4.0)
 			SimEvents.Type.CRASH:
 				camera.crash()
 				_burst(at, 26, 5.0)
+
+
+## Bits of something that broke, thrown along with her.
+func _scatter(at: Vector2, amount: int, tone: Color) -> void:
+	for k: int in amount:
+		_bits.emit(_time, at + Vector2(_rng.randf_range(-0.6, 0.9), _rng.randf_range(-0.6, 0.3)), Vector2(_rng.randf_range(-3, 7) + run.rider.vx * 0.6, _rng.randf_range(-10, 0)), _rng.randf_range(0.05, 0.16), 0.95, tone)
 
 
 func _burst(at: Vector2, amount: int, power: float) -> void:
@@ -299,7 +377,7 @@ func _burst(at: Vector2, amount: int, power: float) -> void:
 func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
 	if rider.state != RiderSim.State.GROUND and rider.state != RiderSim.State.WALL and not (rider.state == RiderSim.State.CRASH and absf(rider.vx) > 1.0):
 		return
-	_spray += dt * clampf((rider.speed - 5.0) * 2.4, 0.0, 62.0)
+	_spray += dt * clampf((rider.speed - 5.0) * 2.8, 0.0, 84.0)
 	var tail: Vector2 = Vector2(-0.8, 0.0).rotated(rider.angle)
 	while _spray >= 1.0:
 		_spray -= 1.0
@@ -308,7 +386,7 @@ func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
 			_bits.emit(_time, at + tail * _rng.randf_range(-0.4, 1.0), Vector2(rider.vx * _rng.randf_range(0.3, 0.8), rider.vy * 0.5 - 2.0 - 5.0 * lift), _rng.randf_range(0.035, 0.085), 0.5, Color(0.80, 0.94, 0.92, 0.9))
 			continue
 		var power: float = 0.4 + rider.speed * 0.06
-		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.09 + 0.20 * lift, 0.35 + 0.65 * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
+		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.09 + 0.24 * lift, 0.40 + (0.65 + 0.9 * clampf((rider.speed - 18.0) / 14.0, 0.0, 1.0)) * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
 
 
 func has_thunder() -> bool:
@@ -323,4 +401,8 @@ func warm_up() -> void:
 	_flowers.multimesh.visible_instance_count = 1
 	for node: MeshInstance2D in [_weather.back, _weather.front, _weather.sand, _weather.rain]:
 		node.visible = true
-	_chaser.visible = true
+	_weather.rush.visible = true
+	_ring.visible = true
+	_ring_time = 0.0
+	_chaser.warm_up()
+	_rivals.warm_up()
