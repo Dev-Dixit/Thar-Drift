@@ -93,7 +93,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #7A4F66; tou
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   var missing = Engine.getMissingFeatures({ threads: false });
   if (missing.length) { sorry('This browser is too old for Thar Drift. Please try a newer one.'); return; }
-  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":4746272,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
+  new Engine({"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5442192,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}).startGame({
     onProgress: function (now, total) { if (total > 0) wanted = 0.6 * now / total; }
   }).then(function () {
     wanted = 0.6;

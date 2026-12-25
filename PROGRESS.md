@@ -11,7 +11,9 @@
 
 ## Upgrade round 1 (UPGRADE_SPEC.md)
 
-- [ ] **U1** Feel: throwing dunes, pumping slopes, speed, impact
-- [ ] **U2** Always something ahead: split routes, combinations, new obstacles, rhythm, first minute
-- [ ] **U3** Real risk, real reward: ribbons to spend, points at stake, three landings, guard habits
-- [ ] **U4** Kite fights and duels
+- [x] **U1** Feel: throwing dunes, pumping slopes, speed, impact
+- [x] **U2** Always something ahead: split routes, combinations, new obstacles, rhythm, first minute
+- [x] **U3** Real risk, real reward: ribbons to spend, points at stake, three landings, guard habits
+- [x] **U4** Kite fights and duels
+
+Round 1 is complete: version 1.1.0, all 18 checks pass, both builds are in `release/`. The review of every new moment is in `docs/FUN_REVIEW.md`. Round 2 (U5 to U7) has not been started.
