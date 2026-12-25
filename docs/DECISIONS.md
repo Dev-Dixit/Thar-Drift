@@ -46,3 +46,5 @@ Where these disagree with decisions 1 to 23, these win.
 34. **The string hint sits on the sand** below her and not beside her, where it would cover the string.
 35. **News about a danger skips the queue** of finished goals at the bottom of the screen.
 36. **The strips are replays.** A scout plays a copy of the run and writes down every press, then the real game plays the same presses while the pictures are taken. They show what a player sees, not a staged scene.
+37. **Every rival in the picture is drawn, and the strips and the performance check now prove it.** The strip of a swaying rival showed a cut without a kite: kites that were cut kept their place in the pool for good, so later rivals had none left.
+38. **The picture check could miss errors.** `cat | grep -q` with `pipefail` reads as "nothing found" when the log is long. It now searches the files directly and removes old pictures before it takes a chosen few.

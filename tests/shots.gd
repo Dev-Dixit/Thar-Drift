@@ -6,6 +6,7 @@ extends SceneTree
 const DT: float = 1.0 / 120.0
 const Copies: GDScript = preload("res://tests/test_avoidable.gd")
 
+var _told: bool = false
 var game: Game
 var bot: Bot
 var out: String = "res://shots/"
@@ -228,6 +229,8 @@ func _moments() -> void:
 	await _moment("strip_duel_lost", ["go_kite"], SimEvents.Type.DUEL_LOST, 0.3, 0.35, 0, 1, "none", 9)
 	await _moment("strip_perfect", ["go_drop", "lip_leap"], SimEvents.Type.LAND_PERFECT, 0.25, 0.08, 0, 1)
 	await _moment("strip_sloppy", ["go_drop", "lip_leap"], SimEvents.Type.LAND_SLOPPY, 0.35, 0.16, 0, 2, "late")
+	await _moment("strip_pair", ["go_drop", "lip_pair"], SimEvents.Type.LAND_PERFECT, 1.2, 0.2, 0, 1, "pair")
+	await _moment("strip_sway", ["go_kite", "kite_pair", "kite_pair"], SimEvents.Type.CUT, 0.9, 0.2, 0, 1, "sway")
 	await _moment("strip_beam", ["go_lip", "beam_gate"], SimEvents.Type.BEAM, 0.9, 0.2, 0, 2)
 	await _moment("strip_cart", ["go_lip", "cart_road"], SimEvents.Type.CART, 0.8, 0.2, 0, 1, "hay")
 	await _moment("strip_break", ["go_twin", "rope_rocks", "rock_dance"], SimEvents.Type.ROCK_BREAK, 0.5, 0.15, 0, 1, "idle")
@@ -321,6 +324,8 @@ func _scout(run: RunSim, event: SimEvents.Type, player: String, s: int, inputs: 
 		run.step(scout.pressed, scout.released, scout.held)
 		for k: int in run.events.count:
 			if run.events.types[k] == event and found < 0:
+				if (player == "pair" or player == "sway") and not _shows(run, player):
+					continue
 				if (event == SimEvents.Type.SNAP or event == SimEvents.Type.LAND_SLOPPY) and ribbons < 2:
 					return -1
 				# The very first crest is small, show one at full speed.
@@ -341,6 +346,17 @@ func _scout(run: RunSim, event: SimEvents.Type, player: String, s: int, inputs: 
 	return -1
 
 
+## The event belongs to what the strip is about: the swaying kite she has just
+## cut, or the two rocks she has just flown over.
+func _shows(run: RunSim, what: String) -> bool:
+	for e: Element in run.terrain.elements:
+		if what == "sway" and e.kind == Element.Kind.RIVAL and e.mood == Element.Mood.SWAY and e.cut and e.touch < 0.1:
+			return true
+		if what == "pair" and e.paired and not e.broken and run.rider.x > e.x1 and run.rider.x < e.x1 + 25.0 and run.rider.prev_x > e.x1:
+			return true
+	return false
+
+
 func _steps() -> int:
 	return roundi(game.run.time / DT)
 
@@ -353,6 +369,9 @@ func _replay(inputs: PackedByteArray) -> void:
 	game._held = b & 4 != 0
 	# A hair less than one step, so there are never two steps in one tick.
 	game.tick(DT * 0.999)
+	if game.view.hidden_rivals() > 0 and not _told:
+		_told = true
+		print("SHOTS WARNING: a rival in the picture is not drawn")
 
 
 # --------------------------------------------------------------- helpers

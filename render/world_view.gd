@@ -304,6 +304,15 @@ func _show_flowers(left: float, right: float) -> void:
 	mm.visible_instance_count = n
 
 
+## Every rival in the picture must be drawn, the performance check asks.
+func hidden_rivals() -> int:
+	var hidden: int = 0
+	for e: Element in run.terrain.elements:
+		if e.kind == Element.Kind.RIVAL and not e.cut and e.x0 < camera.right() and e.x1 > camera.left() and not _rivals.is_shown(e):
+			hidden += 1
+	return hidden
+
+
 ## Sand, water and petals for the things that just happened.
 func _react(at: Vector2) -> void:
 	for i: int in run.events.count:

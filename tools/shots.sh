@@ -5,18 +5,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p shots build
 rm -f build/shots_*.log
 PARTS=${SHOT_PARTS:-3}
-ONLY=""; [ $# -gt 0 ] && { ONLY="--only=$(IFS=,; echo "$*")"; PARTS=1; } || rm -f shots/*.png
+ONLY=""; [ $# -gt 0 ] && { ONLY="--only=$(IFS=,; echo "$*")"; PARTS=1; for n in "$@"; do rm -f "shots/$n.png"; done; } || rm -f shots/*.png
 for p in $(seq 0 $((PARTS - 1))); do
   LP_NUM_THREADS=2 timeout 420 xvfb-run -a -s "-screen 0 2000x1300x24" godot --audio-driver Dummy --path . --resolution 1600x720 \
     -s tests/shots.gd -- --part=$p --parts=$PARTS $ONLY >build/shots_$p.log 2>&1 &
 done
 wait
 cat build/shots_*.log | grep -E "ERROR|SHOTS W" | head -40
-EXPECTED="loading title run_start strip_start time_dawn time_day time_golden time_dusk time_night region_dunes region_fort region_gardens rope wall awning ravine water glide combo zoom_kite sandstorm rain chaser crash game_4x3 title_4x3 game_21x9 title_21x9 pause results goals riders workshop workshop_4x3 settings strip_jump strip_flip zoom_dune zoom_rider strip_launch strip_route strip_ropes strip_near strip_cut strip_snap strip_hunter strip_duel strip_duel_start strip_duel_lost strip_perfect strip_sloppy strip_beam strip_cart strip_break strip_crumble strip_lasso strip_shortcut strip_second"
+EXPECTED="loading title run_start strip_start time_dawn time_day time_golden time_dusk time_night region_dunes region_fort region_gardens rope wall awning ravine water glide combo zoom_kite sandstorm rain chaser crash game_4x3 title_4x3 game_21x9 title_21x9 pause results goals riders workshop workshop_4x3 settings strip_jump strip_flip zoom_dune zoom_rider strip_launch strip_route strip_ropes strip_near strip_cut strip_snap strip_hunter strip_duel strip_duel_start strip_duel_lost strip_perfect strip_sloppy strip_pair strip_sway strip_beam strip_cart strip_break strip_crumble strip_lasso strip_shortcut strip_second"
 [ $# -gt 0 ] && EXPECTED="$*"
 missing=0; total=0
 for n in $EXPECTED; do total=$((total + 1)); [ -s "shots/$n.png" ] || { echo "missing $n"; missing=$((missing + 1)); }; done
-if [ $missing = 0 ] && ! cat build/shots_*.log | grep -qE "ERROR|SHOTS WARNING"; then
+if [ $missing = 0 ] && ! grep -qE "ERROR|SHOTS WARNING" build/shots_*.log; then
   echo "PASS screenshots | $total pictures saved to shots/"
 else
   echo "FAIL screenshots | $missing of $total missing or errors printed"; exit 1

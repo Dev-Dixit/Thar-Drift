@@ -3,7 +3,7 @@ extends Node2D
 ## Rival flyers on their little towers, their bright strings and kites, and
 ## the kite master of a duel. Reads the simulation only.
 
-const POOL: int = 3
+const POOL: int = 4
 ## Kites of the three kinds: still, swaying, hunter.
 const LOOKS: Array[Dictionary] = [
 	{"id": "still", "a": "#FCEBCB", "b": "#2BA09A", "c": "#D8433F", "design": "diamond"},
@@ -92,7 +92,11 @@ func update(dt: float, run: RunSim, alpha: float, left: float, right: float, pri
 	_clock += dt
 	for i: int in POOL:
 		var e: Element = _shown[i]
-		if e != null and (e.x1 < left - 14.0 and (not e.cut or e.touch > 3.5)):
+		if e == null:
+			continue
+		# A cut kite tumbles on for a while, but never keeps its place for good:
+		# the simulation forgets it soon and its clock stops.
+		if e.x1 < left - (30.0 if e.cut else 14.0) or e.touch > 3.5:
 			_show(i, null)
 	for e: Element in run.terrain.elements:
 		if e.x0 > right + 6.0:
@@ -105,6 +109,10 @@ func update(dt: float, run: RunSim, alpha: float, left: float, right: float, pri
 		if _shown[i] != null:
 			_move(i, _shown[i], alpha)
 	_duel(dt, run, alpha, prize)
+
+
+func is_shown(e: Element) -> bool:
+	return _shown.has(e)
 
 
 func _show(i: int, e: Element) -> void:
@@ -196,8 +204,8 @@ func warm_up() -> void:
 		for node: Node2D in list:
 			node.visible = true
 	for i: int in POOL:
-		_flyers[i].mesh = _flyer_meshes[i]
-		_kites[i].mesh = _kite_meshes[i]
+		_flyers[i].mesh = _flyer_meshes[i % LOOKS.size()]
+		_kites[i].mesh = _kite_meshes[i % LOOKS.size()]
 	for node: Node2D in [_rest_string, _hot_string, _prize, _master]:
 		node.visible = true
 	_prize.mesh = _kite_meshes[0]

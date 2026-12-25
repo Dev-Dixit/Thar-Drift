@@ -77,12 +77,14 @@ func _memory() -> void:
 	var early: Vector3i = Vector3i.ZERO
 	var late: Vector3i = Vector3i.ZERO
 	var rides: int = 1
+	var hidden: int = 0
 	var minute: int = 60 * 60
 	for i: int in minute * 12:
 		_frame()
 		if game.mode == Game.Mode.RESULTS and not game._after_fade.is_valid():
 			game.ride_again()
 			rides += 1
+		hidden += game.view.hidden_rivals()
 		if i % 120 == 0:
 			await process_frame
 			var now: Vector3i = Vector3i(OS.get_static_memory_usage(), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)))
@@ -93,4 +95,4 @@ func _memory() -> void:
 	var grown: float = float(late.x - early.x) / 1048576.0
 	var more_nodes: int = late.y - early.y
 	var more_objects: int = late.z - early.z
-	report("performance", grown < 1.0 and more_nodes <= 12 and more_objects < 400, "10 min over %d rides: memory %+.2f MB, nodes %+d, objects %+d" % [rides, grown, more_nodes, more_objects])
+	report("performance", grown < 1.0 and more_nodes <= 12 and more_objects < 400 and hidden == 0, "10 min over %d rides: memory %+.2f MB, nodes %+d, objects %+d, %d rivals not drawn" % [rides, grown, more_nodes, more_objects, hidden])
