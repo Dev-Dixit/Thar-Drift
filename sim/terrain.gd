@@ -13,7 +13,7 @@ const ROUTE_EVERY: float = 400.0
 const STRETCH_LOW: float = 0.94
 const STRETCH_HIGH: float = 1.07
 const HAZARD_GAP: float = 36.0
-const FULL_DIFFICULTY: float = 6000.0
+const FULL_DIFFICULTY: float = 4200.0
 const REGION_BLEND: float = 160.0
 const KEEP_BEHIND: float = 160.0
 const PIECES_PATH: String = "res://content/pieces.json"
@@ -134,7 +134,7 @@ func grid_slope(i: int) -> float:
 	return _s[i & MASK]
 
 
-## 0 at the start, 1 from 6,000 m on.
+## 0 at the start, 1 from 4,200 m on.
 static func difficulty(x: float) -> float:
 	return clampf(x / FULL_DIFFICULTY, 0.0, 1.0)
 
@@ -557,7 +557,7 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 	var chance: float = item.get("p", 1.0)
 	var hard: float = difficulty(at)
 	if kind == "rock" or kind == "pot":
-		chance = minf(chance * lerpf(0.8, 1.2, hard), 1.0)
+		chance = minf(chance * lerpf(0.8, 1.9, hard), 1.0)
 	if roll > chance or at < float(item.get("min", 0.0)):
 		return
 	match kind:

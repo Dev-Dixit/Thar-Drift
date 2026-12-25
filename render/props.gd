@@ -19,6 +19,17 @@ const LEAF_LIGHT: Color = Color("#86A05B")
 const CLOTHS: PackedColorArray = [MARIGOLD, CRIMSON, TEAL, CREAM, INDIGO, PINK]
 
 
+## A thin light edge, so that a danger stands out from any crowd or wall.
+static func _rim(s: Shape, points: PackedVector2Array) -> void:
+	var middle: Vector2 = Vector2.ZERO
+	for p: Vector2 in points:
+		middle += p / float(points.size())
+	var edge: PackedVector2Array = PackedVector2Array()
+	for p: Vector2 in points:
+		edge.append(p + (p - middle).normalized() * 0.085)
+	s.poly(edge, Color("#FFF1D6"))
+
+
 static func rock(variant: int) -> ArrayMesh:
 	# Size 1 high, 1.7 wide. Scaled by the obstacle.
 	var s: Shape = Shape.new()
@@ -31,6 +42,7 @@ static func rock(variant: int) -> ArrayMesh:
 		points.append(Vector2(cos(a) * 0.86 * r, sin(a) * 1.0 * r + 0.05))
 	points.append(Vector2(0.86, 0.5))
 	points.append(Vector2(-0.86, 0.5))
+	_rim(s, points)
 	s.poly(points, Color("#7C5247"), Color("#563338"))
 	# Sunlit top facet.
 	s.poly(PackedVector2Array([points[2] * 0.97, points[3] * 0.97, points[4] * 0.97, points[5] * 0.97, points[6] * 0.97,
@@ -51,6 +63,7 @@ static func pot(variant: int) -> ArrayMesh:
 			if kk > 0.80:
 				w = lerpf(w, 0.30, (kk - 0.80) * 5.0)
 			points.append(Vector2(w * (1.0 if side == 0 else -1.0), 0.08 - kk * 0.96))
+	_rim(s, points)
 	s.poly(points, clay.lightened(0.08), dark)
 	s.limb(Vector2(-0.27, -0.92), Vector2(0.27, -0.92), 0.06, 0.06, clay.lightened(0.14))
 	var band: Color = CREAM if variant % 2 == 0 else MARIGOLD

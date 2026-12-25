@@ -91,7 +91,7 @@ func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 	_beat.mesh = _ring.mesh
 	_beat.material = _ring.material
 	_beat.visible = false
-	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _moments.camels, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, _bits, _moments.roof]:
+	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _moments.camels, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, _bits, _moments.roof]:
 		_world.add_child(node)
 	add_child(_weather.sand)
 	add_child(_weather.rain)

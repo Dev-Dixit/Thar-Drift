@@ -20,7 +20,7 @@ const STORM_FAR: float = 17.0
 const STORM_FROM: float = 34.0
 const BREAK_FAR: float = 20.0
 ## How much slower she glides along in each of them.
-const DRAG: PackedFloat32Array = [2.0, 1.25, 1.6, 1.9, 1.45, 1.15]
+const DRAG: PackedFloat32Array = [2.0, 1.25, 1.85, 1.9, 1.45, 1.15]
 const PLANK: float = 4.0
 ## Notes in the tune of the camel bells.
 const TUNE: int = 8
