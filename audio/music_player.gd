@@ -32,6 +32,10 @@ const THEMES: Array = [
 ]
 
 var energy: float = 0.0
+## Kabir hears, and plays, one strong beat in every four steps.
+var drummer: bool = false
+var beat_age: float = 0.0
+var beat_length: float = 1.1
 ## Set by the game while time runs slowly.
 var slowed: bool = false
 ## 0 to 1, how far everything has dropped for slow motion.
@@ -94,6 +98,7 @@ func update(dt: float, run: RunSim, riding: bool, night: float, volume: float) -
 	_chased = move_toward(_chased, 1.0 if chased else 0.0, dt * (3.0 if chased else 0.6))
 	_choose_theme(run.moment.kind if riding else -1)
 	_clock -= dt
+	beat_age += dt
 	if _clock > 0.0:
 		return
 	# A step takes 0.30 s when calm and 0.25 s at full energy, slightly swung.
@@ -102,6 +107,11 @@ func update(dt: float, run: RunSim, riding: bool, night: float, volume: float) -
 		length = THEMES[theme]["step"]
 	_step = (_step + 1) % STEPS
 	_clock = maxf(_clock + length * (1.08 if _step % 2 == 0 else 0.92), 0.02)
+	if _step % 4 == 0:
+		beat_age = 0.0
+		beat_length = length * 4.0
+		if drummer:
+			_play("drum_low", 0, -7.0)
 	if theme >= 0:
 		_play_theme()
 		return

@@ -172,6 +172,7 @@ func _goal_units() -> void:
 	var goals: Goals = Goals.new()
 	expect(goals.levels.size() == Goals.LEVELS, "%d goal levels" % goals.levels.size())
 	var words: Dictionary = {}
+	var plain: int = 0
 	for level: int in range(1, Goals.LEVELS + 1):
 		expect(goals.for_level(level).size() == 3, "level %d has not 3 goals" % level)
 		for goal: Dictionary in goals.for_level(level):
@@ -182,11 +183,27 @@ func _goal_units() -> void:
 			var stats: RunStats = RunStats.new()
 			if goal.has("chain"):
 				stats.add_chain_mask(int(goal["chain"]))
+			elif goal.has("all"):
+				for name: String in goal["all"]:
+					expect(stats.get(name) != null, id + " counts something unknown")
+					expect(Goals.progress(goal, stats, {}) < Goals.target(goal), id + " is done with only a part")
+					stats.set(name, 999999)
 			else:
 				expect(stats.get(goal["stat"]) != null, id + " counts something unknown")
 				stats.set(goal["stat"], 999999)
+				if (goal["stat"] == "distance" or goal["stat"] == "flowers") and not goal.has("without"):
+					plain += 1
+				if goal.has("total"):
+					expect(Goals.TOTALS.has(goal["stat"]), id + " is never added up")
+				if goal.has("without"):
+					var broken: RunStats = RunStats.new()
+					expect(broken.get(goal["without"]) != null, id + " forbids something unknown")
+					broken.set(goal["stat"], 999999)
+					broken.set(goal["without"], 1)
+					expect(Goals.progress(goal, broken, {}) < Goals.target(goal), id + " does not mind what it forbids")
 			expect(Goals.progress(goal, RunStats.new(), {}) < Goals.target(goal), id + " is done at the start")
 			expect(Goals.progress(goal, stats, {}) >= Goals.target(goal), id + " cannot be done")
+	expect(plain <= 15, "%d goals only count distance or marigolds" % plain)
 	var profile: Profile = Profile.new()
 	expect(goals.level_up(profile) == 0, "level up without goals")
 	profile.goals_done = ["1-0", "1-1", "1-2"]

@@ -1,13 +1,14 @@
 class_name TitleScreen
 extends Screen
-## The name of the game over the living world, and four small icons.
+## The name of the game over the living world, the menus on one side and the
+## other ways to ride on the other.
 
 var _name: Label = Style.label("Thar Drift", 104, Style.CREAM, true)
 var _tap: Label = Style.label("Tap to ride", 30)
 var _tap_pill: PanelContainer = Style.panel(Style.PILL, 30.0, 0.0)
 var _icons: VBoxContainer = Style.column(14)
 var _calm: Button = Style.icon_button("calm", "Calm mode")
-var _calm_box: HBoxContainer = Style.row(14)
+var _calm_box: VBoxContainer = Style.column(14)
 var _clock: float = 0.0
 ## Deepens the top of the sky a little when the title is light.
 var _shade: TextureRect = TextureRect.new()
@@ -47,13 +48,18 @@ func _init() -> void:
 		_icons.add_child(tap(Style.icon_button(entry[0], entry[1]), entry[0]))
 	_icons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_calm_box.add_child(tap(_calm, "calm"))
-	var pill: PanelContainer = Style.panel(Style.PILL, 24.0, 0.0)
-	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_child(MenuScreen._pad(Style.label("Calm ride", 24), 18, 5))
-	_calm_box.add_child(pill)
-	_calm_box.size_flags_vertical = Control.SIZE_SHRINK_END
+	for entry: Array in [["journey", "Journey", null], ["daily", "Daily ride", null], ["calm", "Calm ride", _calm]]:
+		var button: Button = entry[2] if entry[2] != null else Style.icon_button(entry[0], String(entry[0]).capitalize())
+		var line: HBoxContainer = Style.row(14)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(tap(button, entry[0]))
+		var pill: PanelContainer = Style.panel(Style.PILL, 24.0, 0.0)
+		pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill.add_child(MenuScreen._pad(Style.label(entry[1], 24), 18, 5))
+		line.add_child(pill)
+		_calm_box.add_child(line)
+	_calm_box.alignment = BoxContainer.ALIGNMENT_END
 	_calm_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.add_child(_bar)
@@ -67,6 +73,10 @@ func arrange(left_handed: bool) -> void:
 	_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for part: Control in ([_icons, _space, _calm_box] if left_handed else [_calm_box, _space, _icons]) as Array[Control]:
 		_bar.add_child(part)
+
+
+func set_start(place: int, title: String) -> void:
+	_tap.text = "Tap to ride" if place == 0 else "Tap to ride from the " + title
 
 
 ## Uses whichever of the two text colours reads better on this sky.

@@ -1,0 +1,13 @@
+{
+  "about": "at is metres from home. region is the land a ride from here begins in (0 dunes, 1 forts, 2 gardens), moment the first big moment there (see sim/moment_sim.gd, -1 any). spot is the place on the map, from 0 to 1.",
+  "places": [
+    {"id": "home", "name": "Home", "at": 0, "region": 0, "moment": -1, "spot": [0.10, 0.80]},
+    {"id": "town", "name": "Blue Town", "at": 700, "region": 1, "moment": 0, "spot": [0.27, 0.56]},
+    {"id": "camp", "name": "Camel Camp", "at": 1500, "region": 0, "moment": 3, "spot": [0.45, 0.80]},
+    {"id": "well", "name": "Old Stepwell", "at": 2500, "region": 2, "moment": 5, "spot": [0.66, 0.84]},
+    {"id": "bridge", "name": "Rope Bridge", "at": 3700, "region": 1, "moment": 4, "spot": [0.86, 0.66]},
+    {"id": "fair", "name": "Kite Fair", "at": 5000, "region": 0, "moment": 2, "spot": [0.63, 0.46]},
+    {"id": "storm", "name": "Storm Dunes", "at": 6500, "region": 0, "moment": 1, "spot": [0.38, 0.24]},
+    {"id": "lake", "name": "Moon Lake", "at": 8200, "region": 2, "moment": -1, "spot": [0.76, 0.18]}
+  ]
+}

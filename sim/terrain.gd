@@ -70,7 +70,7 @@ var _region_end: float = 0.0
 
 
 ## plan names the first pieces. Without one, one of the openings is chosen.
-func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray = PackedStringArray()) -> void:
+func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray = PackedStringArray(), first_region: int = 0) -> void:
 	only_region = only
 	seed_value = seed_in
 	_tuning = tuning
@@ -96,6 +96,7 @@ func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray
 	_next_moment = _rng_shape.randf_range(590.0, 640.0)
 	_next_duel = 1.0e9
 	_wave_length = _rng_shape.randf_range(520.0, 640.0)
+	_region_kinds[0] = first_region
 	if only_region >= 0:
 		_region_kinds[0] = only_region
 		_region_end = 1.0e12

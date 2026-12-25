@@ -55,13 +55,18 @@ var _flowers: MultiMeshInstance2D = MultiMeshInstance2D.new()
 var _flower_keys: PackedInt32Array = PackedInt32Array()
 var _weather: WeatherView
 var _moments: MomentView
+var journey: JourneyView
+var ghost: GhostView
+## Set for a daily ride only.
+var daily: Daily = null
+var _beat: MeshInstance2D = MeshInstance2D.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _dust_color: Color = Color.WHITE
 
 const MAX_FLOWERS: int = 72
 
 
-func _init(tuning: Tuning) -> void:
+func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 	camera = CameraRig.new(tuning)
 	var quad: ArrayMesh = _unit_quad()
 	_sky.mesh = quad
@@ -81,7 +86,12 @@ func _init(tuning: Tuning) -> void:
 	_halo.mesh = light.build()
 	_make_ring()
 	_moments = MomentView.new(quad)
-	for node: Node2D in [_roadside, _moments.back, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _moments.camels, _chaser, _flowers, _rivals, _ring, _dust, kite_view, rider_view, _bits, _moments.roof]:
+	journey = JourneyView.new(golden)
+	ghost = GhostView.new(tuning, mira)
+	_beat.mesh = _ring.mesh
+	_beat.material = _ring.material
+	_beat.visible = false
+	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _moments.camels, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, _bits, _moments.roof]:
 		_world.add_child(node)
 	add_child(_weather.sand)
 	add_child(_weather.rain)
@@ -156,6 +166,8 @@ func show_run(next: RunSim, title: float) -> void:
 	_rivals.forget(run)
 	_foreground.forget()
 	_moments.forget()
+	journey.forget()
+	ghost.forget()
 	_ring_time = 99.0
 	camera.duel_y = 1.0e9
 	_dust.clear()
@@ -207,6 +219,16 @@ func update(dt: float, alpha: float) -> void:
 	_moments.update(dt, run, alpha, camera, screen)
 	_foreground.modulate.a = 1.0 - _moments.deep
 	_foreground.visible = _moments.deep < 0.99
+	journey.update(dt, run, camera)
+	ghost.update(dt, daily, run.time)
+	# Kabir's drum: a ring in the sand below him closes in until the beat.
+	_beat.visible = rider.ability == RiderSim.Ability.BEAT and rider.is_flying() and camera.title < 0.5
+	if _beat.visible:
+		var wait: float = 1.0 - rider.beat_age / rider.beat_length
+		var near: float = minf(rider.beat_age, rider.beat_length - rider.beat_age)
+		_beat.position = Vector2(at.x, run.terrain.y_at(at.x))
+		_beat.scale = Vector2(1.0 + 2.6 * wait, 0.35 + 0.65 * wait)
+		_beat.modulate = Color(1.0, 0.80, 0.35, 1.0) if near < run.tuning.beat_window else Color(1, 1, 1, 0.55)
 	_ring_time += dt
 	_ring.visible = _ring_time < 0.55
 	if _ring.visible:
@@ -380,6 +402,22 @@ func _react(at: Vector2) -> void:
 				camera.kick(1.4)
 				for k: int in 40:
 					_bits.emit(_time, at + Vector2(_rng.randf_range(-3, 14), -_rng.randf_range(2, 8)), Vector2(run.rider.vx * 0.9 + _rng.randf_range(-6, 6), _rng.randf_range(-9, 2)), _rng.randf_range(0.10, 0.24), 1.8, KiteView.RIBBON_COLORS[k % 8])
+			SimEvents.Type.BEAT:
+				camera.kick(1.0)
+				_ring_time = 0.0
+				_ring.position = at + Vector2(0, 0.05)
+				_ring.rotation = run.rider.angle
+				_scatter(at, 18, Props.MARIGOLD)
+			SimEvents.Type.AIR_JUMP:
+				rider_view.hopped()
+				_ring_time = 0.1
+				_ring.position = at + Vector2(0, 0.3)
+				_ring.rotation = 0.0
+				_scatter(at + Vector2(0, 0.3), 14, Color("#FFF1C4"))
+			SimEvents.Type.PLACE:
+				camera.kick(1.4)
+				for k: int in 40:
+					_bits.emit(_time, at + Vector2(_rng.randf_range(-2, 12), -_rng.randf_range(2, 9)), Vector2(run.rider.vx * 0.9 + _rng.randf_range(-6, 6), _rng.randf_range(-9, 2)), _rng.randf_range(0.10, 0.24), 1.8, Color("#F7C445") if k % 2 == 0 else Props.CREAM)
 			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
 				camera.kick(1.3)
 				_scatter(at + Vector2(0, -1.0), 16, RivalView.STRING)
@@ -444,4 +482,7 @@ func warm_up() -> void:
 	_ring_time = 0.0
 	_chaser.warm_up()
 	_moments.warm_up()
+	journey.warm_up()
+	ghost.warm_up()
+	_beat.visible = true
 	_rivals.warm_up()

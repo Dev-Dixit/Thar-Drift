@@ -1,7 +1,7 @@
 class_name WorkshopScreen
 extends MenuScreen
-## Spend marigolds on three improvements and kite designs. Three
-## more designs can only be won from the kite master.
+## Spend marigolds on three improvements and kite designs. Three more designs
+## can only be won from the kite master, and one waits at the end of the way.
 
 const GLIDE_PRICES: PackedInt32Array = [150, 400, 800]
 const PULL_PRICES: PackedInt32Array = [120, 300, 650]
@@ -11,6 +11,7 @@ var _kites: Array = []
 var _upgrades: Dictionary = {}
 var _grid: GridContainer = GridContainer.new()
 var _stages: Array[Control] = []
+var _words: Array[Control] = []
 var _notes: Dictionary = {}
 var _cards: Dictionary = {}
 var _kite_buttons: Dictionary = {}
@@ -42,12 +43,17 @@ func _notification(what: int) -> void:
 	if what != NOTIFICATION_RESIZED:
 		return
 	var wide: bool = size.x >= 1360.0
-	_grid.columns = 5 if wide else 3
+	_grid.columns = 5 if wide else 4
+	for words: Control in _words:
+		words.custom_minimum_size.x = 232.0 if wide else 168.0
+	for id: String in _cards:
+		for part: Control in (_cards[id] as Node).get_children():
+			part.custom_minimum_size.x = 128.0 if wide else 112.0
 	for stage: Control in _stages:
 		stage.custom_minimum_size.y = 112.0 if wide else 70.0
 		var kite: MeshInstance2D = stage.get_child(0)
 		kite.scale = Vector2(50, 50) if wide else Vector2(33, 33)
-		kite.position.y = 55.0 if wide else 34.0
+		kite.position = Vector2(64, 55) if wide else Vector2(56, 34)
 
 
 func _make_upgrade(id: String, title: String, about: String) -> Control:
@@ -56,6 +62,7 @@ func _make_upgrade(id: String, title: String, about: String) -> Control:
 	card.add_child(line)
 	var words: VBoxContainer = Style.column(2)
 	words.custom_minimum_size.x = 232
+	_words.append(words)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_child(Style.label(title, 27, Style.CREAM, true))
 	var small: Label = Style.label(about, 19, Style.SOFT)
@@ -92,7 +99,7 @@ func _make_kite(entry: Dictionary) -> Control:
 	list.add_child(name)
 	_cards[entry["id"]] = list
 	if int(entry["price"]) < 0:
-		var note: Label = Style.label("Win it in a duel", 19, Style.MARIGOLD)
+		var note: Label = Style.label("Win it in a duel" if int(entry["price"]) == -1 else "Follow the journey", 19, Style.MARIGOLD)
 		note.custom_minimum_size = Vector2(128, 64)
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

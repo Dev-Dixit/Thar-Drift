@@ -26,6 +26,14 @@ var effects: float = 0.9
 var vibration: bool = true
 var reduced_motion: bool = false
 var left_handed: bool = false
+## The furthest place of the journey reached, and where rides begin.
+var place: int = 0
+var start_place: int = 0
+var saw_story: bool = false
+## Today's daily ride.
+var daily_day: String = ""
+var daily_tries: int = 0
+var daily_best: float = 0.0
 var knows_jump: bool = false
 var knows_flip: bool = false
 var knows_string: bool = false
@@ -57,7 +65,8 @@ func to_dict() -> Dictionary:
 		"kite": kite, "kites": kites, "glide_level": glide_level, "pull_level": pull_level,
 		"second_chance": second_chance, "music": music, "effects": effects, "vibration": vibration,
 		"reduced_motion": reduced_motion, "left_handed": left_handed, "knows_jump": knows_jump, "knows_flip": knows_flip,
-		"knows_string": knows_string,
+		"knows_string": knows_string, "place": place, "start_place": start_place, "saw_story": saw_story,
+		"daily_day": daily_day, "daily_tries": daily_tries, "daily_best": daily_best,
 	}
 
 
@@ -94,6 +103,8 @@ func _read(d: Dictionary) -> bool:
 	level = clampi(level, 1, Goals.LEVELS + 1)
 	glide_level = mini(glide_level, 3)
 	pull_level = mini(pull_level, 3)
+	place = mini(place, 7)
+	start_place = mini(start_place, place)
 	return kites.has("patang")
 
 
@@ -110,6 +121,6 @@ func save() -> bool:
 ## Clears the progress but keeps the settings.
 func reset_progress() -> void:
 	var fresh: Profile = Profile.new()
-	for key: String in ["flowers", "best_distance", "best_score", "runs", "level", "goals_done", "totals", "rider", "kite", "kites", "glide_level", "pull_level", "second_chance", "knows_jump", "knows_flip", "knows_string"]:
+	for key: String in ["flowers", "best_distance", "best_score", "runs", "level", "goals_done", "totals", "rider", "kite", "kites", "glide_level", "pull_level", "second_chance", "knows_jump", "knows_flip", "knows_string", "place", "start_place", "daily_day", "daily_tries", "daily_best"]:
 		set(key, fresh.get(key))
 	save()

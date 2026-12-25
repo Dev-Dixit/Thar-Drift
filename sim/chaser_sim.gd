@@ -24,6 +24,8 @@ const FLY_TIME: float = 0.45
 const DUCK_HEIGHT: float = 1.7
 
 var state: State = State.OFF
+## Throws that went past her in this ride.
+var lassos_dodged: int = 0
 var habit: Habit = Habit.LASSO
 var x: float = 0.0
 var prev_x: float = 0.0
@@ -189,6 +191,7 @@ func _throw(dt: float, rider: RiderSim) -> void:
 		return
 	lasso = -3.2
 	if rider.is_flying() or rider.state == RiderSim.State.ROPE or rider.state == RiderSim.State.WALL:
+		lassos_dodged += 1
 		_events.add(SimEvents.Type.LASSO_MISS)
 	else:
 		rider.tug(0.62)

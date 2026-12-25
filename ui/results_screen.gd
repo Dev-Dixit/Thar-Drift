@@ -15,6 +15,8 @@ const LINES: Dictionary = {
 
 var _distance: Label = Style.label("0 m", 72, Style.CREAM, true)
 var _line: Label = Style.label("", 24, Style.SOFT)
+var _nearly: Label = Style.label("", 23, Style.MARIGOLD)
+var _again: Button
 var _values: Dictionary = {}
 var _goals: VBoxContainer = Style.column(4)
 var _reward: Label = Style.label("", 24, Style.MARIGOLD)
@@ -38,6 +40,8 @@ func _init() -> void:
 	list.add_child(_line)
 	_distance.add_theme_constant_override("line_spacing", -10)
 	list.add_child(_distance)
+	_nearly.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list.add_child(_nearly)
 	var grid: GridContainer = GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 34)
@@ -60,6 +64,7 @@ func _init() -> void:
 	var again: Button = tap(Style.button("Ride again", true, 34), "again")
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	again.custom_minimum_size.y = 84
+	_again = again
 	buttons.add_child(again)
 	var home: Button = tap(Style.button("Home", false), "home")
 	home.custom_minimum_size = Vector2(130, 84)
@@ -67,7 +72,9 @@ func _init() -> void:
 	list.add_child(buttons)
 
 
-func fill(run: RunSim, profile: Profile, is_best: bool, goals: Array, reward: int) -> void:
+func fill(run: RunSim, profile: Profile, is_best: bool, goals: Array, reward: int, nearly: String, again: String) -> void:
+	_nearly.text = nearly
+	_again.text = again
 	_line.text = LINES.get(run.rider.fall, "A good ride")
 	_distance.text = Style.number(int(run.stats.distance)) + " m"
 	(_values["Best"] as Label).text = "New best!" if is_best else Style.number(int(profile.best_distance)) + " m"

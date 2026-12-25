@@ -76,8 +76,10 @@ func _meet(dt: float, e: Element, rider: RiderSim) -> void:
 	if rider.x > e.x1 + 2.5:
 		e.used = true
 		return
-	var near: bool = rider.is_flying() and rider.height() > 1.0 and e.string_distance(rider.middle()) < _tuning.string_reach
-	if near and rider.since_spin <= SPIN_GRACE:
+	var free: bool = rider.is_flying() and rider.height() > 1.0
+	var off: float = e.string_distance(rider.middle()) if free else 1.0e9
+	var near: bool = off < _tuning.string_reach
+	if off < rider.cut_reach() and rider.since_spin <= SPIN_GRACE:
 		e.used = true
 		e.cut = true
 		e.touch = 0.0

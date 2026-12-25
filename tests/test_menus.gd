@@ -21,7 +21,8 @@ func _run() -> void:
 		b.pressed.connect(func() -> void: _pressed_ids[id] = true)
 	game.profile.flowers = 99999
 	game.profile.level = 13
-	for id: String in ["goals", "riders", "workshop", "settings"]:
+	game.profile.place = 7
+	for id: String in ["journey", "daily", "goals", "riders", "workshop", "settings"]:
 		await _open(id)
 		await _try_all(id)
 		await _touch(TouchCheck.button_named(game.ui.menus[id] as Node, "Back"), id + " back")
@@ -34,6 +35,7 @@ func _run() -> void:
 		expect(game.menu == "", id + " ignores the back button of the phone")
 	_sliders_move()
 	await _debug()
+	await _daily()
 	await _rides()
 	var missed: PackedStringArray = PackedStringArray()
 	for id: int in _names:
@@ -91,7 +93,8 @@ func _try_all(id: String) -> void:
 		for b: Button in TouchCheck.buttons_in(menu):
 			if b.name == "Back" or b.disabled or not b.is_visible_in_tree() or tried.has(b):
 				continue
-			if b.text == "Yes, reset":
+			# These two have their own checks.
+			if b.text == "Yes, reset" or b.text == "Ride today's track":
 				continue
 			tried[b] = true
 			again = true
@@ -196,6 +199,36 @@ func _swipe(from: Vector2, way: Vector2) -> void:
 	finger(last, false)
 	await process_frame
 	await process_frame
+
+
+## Three tries from the menu and from the results, and then no more today.
+func _daily() -> void:
+	game.go_home()
+	await until(func() -> bool: return game.mode == Game.Mode.TITLE, 3.0)
+	await wait(0.6)
+	await _open("daily")
+	await _touch(TouchCheck.button_named(game.ui.menus["daily"] as Node, "Ride today's track"), "daily ride")
+	await until(func() -> bool: return game.mode == Game.Mode.RUN, 3.0)
+	var ground: float = game.run.terrain.y_at(200.0)
+	for i: int in 3:
+		expect(game.is_daily and game.profile.daily_tries == i + 1, "try %d is not a daily ride" % (i + 1))
+		expect(game.run.terrain.y_at(200.0) == ground, "try %d has another track" % (i + 1))
+		await wait(1.3)
+		game.run.rider.crash(RiderSim.Fall.ROCK)
+		await until(func() -> bool: return game.mode == Game.Mode.RESULTS, 5.0)
+		await wait(0.4)
+		var words: String = "Try %d of 3" % (i + 2) if i < 2 else "Ride again"
+		await _touch(TouchCheck.button_named(game.ui.results, words), "results " + words)
+		await wait(0.8)
+	expect(not game.is_daily and game.mode == Game.Mode.RUN, "a fourth try is possible")
+	expect(game.profile.daily_best > 0.0 and game.daily.ghost.size() > 40, "the best try is not kept")
+	game.go_home()
+	await until(func() -> bool: return game.mode == Game.Mode.TITLE, 3.0)
+	await wait(0.6)
+	await _open("daily")
+	expect(TouchCheck.button_named(game.ui.menus["daily"] as Node, "Back tomorrow") != null, "tries are left")
+	await _touch(TouchCheck.button_named(game.ui.menus["daily"] as Node, "Back"), "daily back")
+	await wait(0.35)
 
 
 ## Calm ride, pause, restart, home, results, ride again, home.

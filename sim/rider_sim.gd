@@ -4,6 +4,8 @@ extends RefCounted
 ## Angles are radians, clockwise on screen, so a backflip is negative.
 
 enum State { SIT, PUSH, GROUND, AIR, ROPE, WALL, GLIDE, CRASH }
+## What each rider can do that the others cannot.
+enum Ability { REACH, BEAT, HOP, SMASH }
 enum Fall { NONE, LANDING, ROCK, POT, RAVINE, CAUGHT, BEAM, CART, STORM }
 
 const PUSH_TIME: float = 1.15
@@ -40,7 +42,8 @@ var ride: Element = null
 ## Seconds since she was last turning fast enough to cut a string.
 var since_spin: float = 10.0
 var _since_near: float = 10.0
-## Rider character multipliers, see content/riders.json.
+## See content/riders.json. Dadi pays for her strength with slow flips.
+var ability: Ability = Ability.REACH
 var speed_factor: float = 1.0
 var flip_factor: float = 1.0
 var jump_factor: float = 1.0
@@ -49,6 +52,12 @@ var flower_factor: float = 1.0
 var calm: bool = false
 ## Above 1 in crowded places, where there is more to see and to hit.
 var drag_factor: float = 1.0
+
+## The drum Kabir hears: seconds since the last beat, and between two.
+var beat_age: float = 0.0
+var beat_length: float = 1.1
+## Jumps in the air that are left in this flight.
+var air_jumps: int = 0
 
 var _tuning: Tuning
 var _terrain: Terrain
@@ -96,6 +105,17 @@ func height() -> float:
 	return _terrain.y_at(x) - y
 
 
+## The game keeps the beat together with the music that is playing.
+func hear_beat(age: float, length: float) -> void:
+	beat_length = maxf(length, 0.4)
+	beat_age = fposmod(age, beat_length)
+
+
+## How far from the string she still cuts it.
+func cut_reach() -> float:
+	return _tuning.string_reach + (_tuning.mira_reach if ability == Ability.REACH else 0.0)
+
+
 func is_flying() -> bool:
 	return state == State.AIR or state == State.GLIDE
 
@@ -125,6 +145,7 @@ func step(dt: float, pressed: bool, released: bool, held: bool) -> void:
 	safe_time = maxf(safe_time - dt, 0.0)
 	stumble = maxf(stumble - dt, 0.0)
 	_since_near += dt
+	beat_age = fposmod(beat_age + dt, beat_length)
 	since_spin = 0.0 if state == State.AIR and spin < -deg_to_rad(_tuning.flip_speed) * flip_factor * 0.4 else since_spin + dt
 	_held = held
 	if pressed:
@@ -288,6 +309,7 @@ func _leave_ground(natural: bool) -> void:
 	ride = null
 	_since_ground = 0.0
 	_may_coyote = natural
+	air_jumps = 1 if ability == Ability.HOP else 0
 	if natural:
 		_press_flips = false
 
@@ -315,9 +337,12 @@ func _step_air(dt: float, pressed: bool, released: bool) -> void:
 			return
 		# A tap just before touching down is meant as a jump, not a flip.
 		_press_flips = not _will_land_within(_tuning.jump_buffer + 0.05)
-	if released and _press_flips and _tricks.charge >= 1.0 and air_time > _since_press and _since_press < _tuning.quick_tap:
-		_start_glide()
-		return
+	if released and _press_flips and air_time > _since_press and _since_press < _tuning.quick_tap:
+		if air_jumps > 0:
+			_jump_in_air()
+		elif _tricks.charge >= 1.0:
+			_start_glide()
+			return
 	vy += _tuning.gravity * dt
 	_turn(dt)
 	_move_air(dt)
@@ -326,6 +351,14 @@ func _step_air(dt: float, pressed: bool, released: bool) -> void:
 		_check_surfaces()
 	if state == State.AIR:
 		_check_ground()
+
+
+## Tara jumps once more from nothing but air.
+func _jump_in_air() -> void:
+	air_jumps -= 1
+	_stats.air_jumps += 1
+	vy = minf(vy, 0.0) * 0.5 - _tuning.air_jump
+	_events.add(SimEvents.Type.AIR_JUMP)
 
 
 func _turn(dt: float) -> void:
@@ -470,6 +503,11 @@ func _land() -> void:
 		_events.add(SimEvents.Type.LAND_PERFECT if perfect else SimEvents.Type.LAND_CLEAN, force)
 	elif air_time > 0.2:
 		_events.add(SimEvents.Type.LAND, force)
+	if ability == Ability.BEAT and air_time > 0.35 and minf(beat_age, beat_length - beat_age) <= _tuning.beat_window:
+		speed = minf(speed + _tuning.beat_boost, _tuning.speed_max)
+		boost_time = maxf(boost_time, 1.2)
+		_stats.beats += 1
+		_events.add(SimEvents.Type.BEAT)
 	_update_velocity_from_ground()
 
 
@@ -811,7 +849,9 @@ func _pay(e: Element) -> bool:
 	if safe_time > 0.0:
 		e.broken = true
 		return true
-	if not _tricks.spend(RIBBON_PRICE):
+	if e.kind == Element.Kind.ROCK and ability == Ability.SMASH:
+		_stats.smashes += 1
+	elif not _tricks.spend(RIBBON_PRICE):
 		e.broken = calm
 		return false
 	e.broken = true

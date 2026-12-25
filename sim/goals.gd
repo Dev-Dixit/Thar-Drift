@@ -1,10 +1,12 @@
 class_name Goals
 extends RefCounted
-## Twenty levels of three goals. A goal looks at one counter of the run, or at
-## the total over all runs, or asks for a set of tricks in one chain.
+## Twenty levels of three goals. A goal looks at one counter of the ride or at
+## the total over all rides, wants several counters together, or a set of tricks
+## in one chain. "without" names a counter that has to stay at 0.
 
 const PATH: String = "res://content/goals.json"
 const LEVELS: int = 20
+const TOTALS: PackedStringArray = ["distance", "flowers", "flips", "ropes", "rope_metres", "walls", "awnings", "ravines", "pots", "perfects", "glide_seconds", "escapes", "score", "rocks_broken", "cuts", "duels_won", "moments"]
 
 var levels: Array = []
 
@@ -26,6 +28,14 @@ static func progress(goal: Dictionary, stats: RunStats, totals: Dictionary) -> f
 	var wanted: float = goal.get("target", 1.0)
 	if goal.has("chain"):
 		return 1.0 if stats != null and stats.has_chain(int(goal["chain"])) else 0.0
+	if goal.has("all"):
+		var wants: Dictionary = goal["all"]
+		var part: float = 0.0
+		for name: String in wants:
+			part += minf(float(stats.get(name)) / float(wants[name]), 1.0) if stats != null else 0.0
+		return floorf(part + 0.001) if part >= float(wants.size()) - 0.001 else part
+	if goal.has("without") and stats != null and float(stats.get(String(goal["without"]))) > 0.0:
+		return 0.0
 	var stat: String = goal["stat"]
 	var value: float = float(stats.get(stat)) if stats != null else 0.0
 	if goal.get("total", false):
@@ -34,6 +44,8 @@ static func progress(goal: Dictionary, stats: RunStats, totals: Dictionary) -> f
 
 
 static func target(goal: Dictionary) -> float:
+	if goal.has("all"):
+		return float((goal["all"] as Dictionary).size())
 	return 1.0 if goal.has("chain") else float(goal["target"])
 
 
@@ -53,7 +65,7 @@ func check(profile: Profile, stats: RunStats) -> PackedInt32Array:
 
 ## Adds the run to the totals. Call once, when the run has ended.
 func bank(profile: Profile, stats: RunStats) -> void:
-	for stat: String in ["distance", "flowers", "flips", "ropes", "rope_metres", "walls", "awnings", "ravines", "pots", "perfects", "glide_seconds", "escapes", "score"]:
+	for stat: String in TOTALS:
 		profile.totals[stat] = float(profile.totals.get(stat, 0.0)) + float(stats.get(stat))
 
 

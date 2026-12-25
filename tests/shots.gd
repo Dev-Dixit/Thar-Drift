@@ -175,9 +175,12 @@ func _menus() -> void:
 		await _ride(92, 0, 2, 0)
 		_until(func() -> bool: return game.run.rider.x > 1240.0 and game.run.rider.is_grounded(), 100.0)
 		game.run.rider.crash(RiderSim.Fall.ROCK)
-		_idle(3.0)
+		_idle(1.6)
+		game.ui.story.skip()
+		_idle(1.2)
 		await _save("results")
-	for name: String in ["goals", "riders", "workshop", "settings"]:
+	await _journey()
+	for name: String in ["goals", "riders", "workshop", "settings", "journey", "daily"]:
 		if _mine(name):
 			await _title(1)
 			game.profile.flowers = 1480
@@ -186,6 +189,10 @@ func _menus() -> void:
 			game.profile.totals = {"rope_metres": 88.0}
 			game.profile.kites = ["patang", "peacock"]
 			game.profile.glide_level = 1
+			game.profile.place = 4
+			game.profile.start_place = 3
+			game.profile.daily_tries = 1
+			game.profile.daily_best = 870.0
 			game._on_action(name, null)
 			_idle(0.6)
 			await _save(name)
@@ -193,6 +200,42 @@ func _menus() -> void:
 			_idle(0.1)
 			await _save(name + "_4x3")
 			await _set_size(1600, 720)
+
+
+## The story in pictures, the first start, and a ghost next to her.
+func _journey() -> void:
+	if _mine("story"):
+		await _title(2)
+		game.ui.story.play(0, "", true)
+		_idle(4.2)
+		await _save("story")
+	if _mine("strip_story"):
+		await _title(1)
+		game.ui.title.close()
+		var next: PackedInt32Array = PackedInt32Array([0])
+		game.ui.story.play(0, game.journey.title(0), false)
+		_idle(4.0)
+		await _strip("strip_story", func() -> void:
+			next[0] = mini(next[0] + 1, 7)
+			game.ui.story.play(next[0], game.journey.title(next[0]), false)
+			_idle(5.4 if next[0] == 7 else 3.4))
+	if _mine("strip_ghost"):
+		await _title(1)
+		game.daily.day = "2026-01-14"
+		game.profile.daily_day = "2026-01-14"
+		game.ui.title.close()
+		game.start_daily()
+		_idle(0.6)
+		bot = Bot.new(1, 1.0)
+		while game.run.time < 16.0 and game.run.rider.state != RiderSim.State.CRASH:
+			_one(true)
+		game._bank_daily()
+		game.start_daily()
+		_idle(0.6)
+		bot = Bot.new(7, 0.5)
+		while game.run.time < 7.0 and game.run.rider.state != RiderSim.State.CRASH:
+			_one(true)
+		await _strip("strip_ghost", func() -> void: _play(0.5, true))
 
 
 func _shapes() -> void:
@@ -243,20 +286,28 @@ func _moments() -> void:
 	await _big("strip_caravan", MomentSim.CARAVAN, 0, 2)
 	await _big("strip_bridge", MomentSim.BRIDGE, 1, 1)
 	await _big("strip_well", MomentSim.WELL, 2, 0)
+	await _moment("strip_beat", ["go_drop", "lip_leap", "lip_leap"], SimEvents.Type.BEAT, 0.9, 0.2, 0, 2, "bot", -1, "kabir")
+	await _moment("strip_hop", ["go_drop", "kite_crest", "lip_leap"], SimEvents.Type.AIR_JUMP, 0.5, 0.17, 1, 1, "hop", -1, "tara")
+	await _moment("strip_smash", ["go_twin", "rope_rocks", "rock_dance"], SimEvents.Type.ROCK_BREAK, 0.4, 0.14, 0, 0, "none", -1, "dadi")
+	await _moment("strip_place", ["go_lip"], SimEvents.Type.PLACE, 5.2, 0.85, 0, 1, "bot", 8)
 	await _moment("strip_second", ["go_lip"], SimEvents.Type.SECOND_RIDER, 0.9, 0.35, 2, 1, "slow", 2)
 
 
 ## Looks for the event in a copy of the run, then lets the real game replay
 ## the same button presses and takes pictures around that moment.
-func _moment(name: String, plan: Array, event: SimEvents.Type, lead: float, gap: float, region: int, time: int, player: String = "bot", special: int = -1) -> void:
+func _moment(name: String, plan: Array, event: SimEvents.Type, lead: float, gap: float, region: int, time: int, player: String = "bot", special: int = -1, rider: String = "mira") -> void:
 	if not _mine(name):
 		return
 	await _title(time)
+	game.profile.rider = rider
 	game.profile.knows_jump = true
 	game.profile.knows_flip = true
 	game.profile.knows_string = name != "strip_cut"
 	game._held_region = region
 	game._held_weather = 0
+	if event == SimEvents.Type.PLACE:
+		# Leave some room before the gate, the rooftops come first.
+		game._held_region = -1
 	game.next_plan = PackedStringArray(plan)
 	game.ui.title.close()
 	for s: int in range(1, 160):
@@ -354,11 +405,11 @@ func _stage(s: int, special: int) -> void:
 	game.ui.hud.open()
 	var run: RunSim = game.run
 	if special >= 0:
-		run.rider.place(1000.0 if special < 9 else 300.0, 21.0)
+		run.rider.place(1000.0 if special < 8 else 300.0 if special == 9 else 500.0, 21.0)
 		run.terrain.ensure(run.rider.x + RunSim.GENERATE_AHEAD, run.rider.x)
-		if special < 9:
+		if special < 8:
 			run.chaser.start(run.rider, special)
-		else:
+		elif special == 9:
 			run.duel.start(run.rider, 0)
 		game.view.show_run(run, 0.0)
 
@@ -374,6 +425,7 @@ func _scout(run: RunSim, event: SimEvents.Type, player: String, s: int, inputs: 
 	if player == "hay":
 		hold = rng.randi_range(3, 40)
 	var found: int = -1
+	var tapped: int = 0
 	for i: int in 120 * 45:
 		var ribbons: int = run.tricks.ribbons
 		if player == "late" and ribbons >= 2 and run.rider.is_flying():
@@ -385,7 +437,14 @@ func _scout(run: RunSim, event: SimEvents.Type, player: String, s: int, inputs: 
 				if e.kind == Element.Kind.CART and e.x0 > run.rider.x and e.x0 - run.rider.x < near and run.rider.is_grounded():
 					armed = true
 		if not armed:
-			if player != "none" and (player != "slow" or i % 120 < 60):
+			if player == "hop" and run.rider.state == RiderSim.State.AIR and run.rider.air_time > 0.55 and run.rider.air_jumps > 0:
+				# One quick tap in the middle of a flight.
+				tapped += 1
+				scout.pressed = tapped == 1
+				scout.released = tapped == 6
+				scout.held = tapped < 6
+			elif player != "none" and (player != "slow" or i % 120 < 60):
+				tapped = 0
 				scout.step(run, run.rider.x + maxf(run.rider.vx * CameraRig.SEE_AHEAD, 23.0))
 			elif scout.held:
 				scout.held = false
@@ -482,6 +541,7 @@ func _title(time: int = 0) -> void:
 	game._held_time = time
 	while game.mode == Game.Mode.LOADING:
 		game.tick(1.0 / 60.0)
+	game.ui.story.close()
 	_idle(3.0)
 
 

@@ -8,6 +8,7 @@
     {"id": "lotus", "name": "Lotus", "price": 1300, "a": "#F2A3B3", "b": "#FFF3E6", "c": "#5E9B76", "design": "lotus"},
     {"id": "tiger", "name": "Tiger", "price": -1, "a": "#F28C1E", "b": "#2A1626", "c": "#FCEBCB", "design": "tiger"},
     {"id": "moon", "name": "New Moon", "price": -1, "a": "#1E2A6B", "b": "#FFE9B0", "c": "#FFFFFF", "design": "moon"},
-    {"id": "serpent", "name": "Serpent", "price": -1, "a": "#8C1D40", "b": "#5FD3A3", "c": "#FFD25A", "design": "serpent"}
+    {"id": "serpent", "name": "Serpent", "price": -1, "a": "#8C1D40", "b": "#5FD3A3", "c": "#FFD25A", "design": "serpent"},
+    {"id": "golden", "name": "Golden Kite", "price": -2, "a": "#F0A81E", "b": "#FFF1C4", "c": "#B5391F", "design": "sun"}
   ]
 }

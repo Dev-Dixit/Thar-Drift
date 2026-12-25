@@ -1,6 +1,6 @@
 class_name RidersScreen
 extends MenuScreen
-## Four riders, unlocked by goal levels.
+## Four riders, each with something only they can do. Unlocked by goal levels.
 
 var _cards: Array[Dictionary] = []
 var _riders: Array = []
@@ -52,15 +52,9 @@ func _make_card(entry: Dictionary) -> Control:
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	about.custom_minimum_size = Vector2(176, 96)
 	list.add_child(about)
-	for trait_name: String in ["speed", "flip", "jump"]:
-		var line: HBoxContainer = Style.row(8)
-		var word: Label = Style.label({"speed": "Speed", "flip": "Flips", "jump": "Jump"}[trait_name], 19, Style.SOFT)
-		word.custom_minimum_size.x = 54
-		line.add_child(word)
-		var bar: GoalBar = GoalBar.new(9.0)
-		bar.show_part((float(entry[trait_name]) - 0.75) / 0.48)
-		line.add_child(bar)
-		list.add_child(line)
+	var sign_box: Control = Style.icon_box(entry["ability"], 58.0)
+	sign_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	list.add_child(sign_box)
 	var choose: Button = tap(Style.button("Ride", true, 24), "rider", entry["id"])
 	choose.custom_minimum_size = Vector2(176, 64)
 	list.add_child(choose)

@@ -46,6 +46,33 @@ static func _draw(name: String) -> ArrayMesh:
 				var turn: float = [-1.15, 1.15, -0.58, 0.58, 0.0][k]
 				s.ellipse(Vector2(0, 0.26) + Vector2(sin(turn), -cos(turn)) * 0.32, 0.105, 0.31, Color(1, 1, 1, 1) if k == 4 else Color(1, 1, 1, 0.72), Color.TRANSPARENT, turn)
 			s.limb(Vector2(-0.30, 0.40), Vector2(0.30, 0.40), 0.035, 0.035, c)
+		"journey":
+			s.poly(PackedVector2Array([Vector2(-0.46, -0.24), Vector2(-0.16, -0.36), Vector2(-0.16, 0.26), Vector2(-0.46, 0.38)]), c)
+			s.poly(PackedVector2Array([Vector2(-0.10, -0.36), Vector2(0.14, -0.24), Vector2(0.14, 0.38), Vector2(-0.10, 0.26)]), Color(1, 1, 1, 0.72))
+			s.poly(PackedVector2Array([Vector2(0.20, -0.24), Vector2(0.48, -0.36), Vector2(0.48, 0.26), Vector2(0.20, 0.38)]), c)
+		"daily":
+			s.ellipse(Vector2.ZERO, 0.22, 0.22, c)
+			for k: int in 8:
+				var ray: Vector2 = Vector2.from_angle(TAU * float(k) / 8.0)
+				s.limb(ray * 0.34, ray * 0.46, 0.05, 0.05, c)
+		"reach":
+			s.poly(PackedVector2Array([Vector2(0.14, -0.46), Vector2(0.44, -0.20), Vector2(0.18, 0.08), Vector2(-0.12, -0.18)]), c)
+			s.stroke(PackedVector2Array([Vector2(0.14, 0.05), Vector2(0.02, 0.14)]), 0.05, 0.05, c)
+			s.stroke(PackedVector2Array([Vector2(-0.18, 0.30), Vector2(-0.44, 0.46)]), 0.05, 0.05, c)
+			s.stroke(PackedVector2Array([Vector2(-0.30, 0.02), Vector2(0.10, 0.42)]), 0.09, 0.04, Style.MARIGOLD)
+		"beat":
+			s.poly(PackedVector2Array([Vector2(-0.36, -0.18), Vector2(0.36, -0.18), Vector2(0.26, 0.36), Vector2(-0.26, 0.36)]), c)
+			s.ellipse(Vector2(0, -0.18), 0.38, 0.13, Style.MARIGOLD)
+			s.limb(Vector2(0.12, -0.26), Vector2(0.42, -0.48), 0.035, 0.055, c)
+		"hop":
+			s.stroke(PackedVector2Array([Vector2(-0.46, 0.38), Vector2(-0.34, 0.02), Vector2(-0.16, -0.06), Vector2(0.0, 0.10)]), 0.09, 0.09, c)
+			s.stroke(PackedVector2Array([Vector2(0.0, 0.10), Vector2(0.08, -0.26), Vector2(0.24, -0.40), Vector2(0.42, -0.26)]), 0.09, 0.09, Style.MARIGOLD)
+			s.ellipse(Vector2(0.0, 0.16), 0.13, 0.05, c)
+		"smash":
+			s.poly(PackedVector2Array([Vector2(-0.44, 0.38), Vector2(-0.36, -0.02), Vector2(-0.10, -0.16), Vector2(-0.02, 0.10), Vector2(-0.12, 0.38)]), c)
+			s.poly(PackedVector2Array([Vector2(0.02, 0.38), Vector2(0.10, 0.08), Vector2(0.08, -0.12), Vector2(0.34, 0.0), Vector2(0.44, 0.38)]), c)
+			for ray: Vector2 in [Vector2(-0.22, -0.46), Vector2(0.04, -0.52), Vector2(0.28, -0.42)]:
+				s.limb(ray * 0.62, ray, 0.03, 0.04, Style.MARIGOLD)
 		"pause":
 			s.limb(Vector2(-0.15, -0.26), Vector2(-0.15, 0.26), 0.075, 0.075, c)
 			s.limb(Vector2(0.15, -0.26), Vector2(0.15, 0.26), 0.075, 0.075, c)

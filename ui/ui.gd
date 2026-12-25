@@ -12,6 +12,7 @@ var title: TitleScreen = TitleScreen.new()
 var hud: Hud = Hud.new()
 var pause: PauseScreen = PauseScreen.new()
 var results: ResultsScreen = ResultsScreen.new()
+var story: StoryScreen
 var menus: Dictionary = {}
 var debug: DebugPanel
 var _screens: Array[Screen] = []
@@ -45,8 +46,11 @@ func _init() -> void:
 
 
 ## Built after the loading screen is visible, because it takes a moment.
-func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning) -> void:
+func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning, journey: Journey) -> void:
+	var golden: Dictionary = kites[-1]
+	story = StoryScreen.new(golden)
 	menus = {
+		"journey": JourneyScreen.new(journey, golden), "daily": DailyScreen.new(tuning),
 		"goals": GoalsScreen.new(goals), "riders": RidersScreen.new(riders, tuning),
 		"workshop": WorkshopScreen.new(kites), "settings": SettingsScreen.new(),
 	}
@@ -70,6 +74,7 @@ func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning) -> void:
 		_add(screen)
 	for id: String in menus:
 		_add(menus[id] as Screen)
+	_add(story)
 	add_child(_toast)
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE

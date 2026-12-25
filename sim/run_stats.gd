@@ -63,6 +63,16 @@ var bridges: int = 0
 var bridges_clean: int = 0
 var wells: int = 0
 var wells_clean: int = 0
+## High roads ridden from their start to their end.
+var high_routes: int = 0
+## What only one of the riders can do.
+var beats: int = 0
+var air_jumps: int = 0
+var smashes: int = 0
+var lassos: int = 0
+## Places of the journey reached in this ride, and today's daily ride.
+var places: int = 0
+var daily: int = 0
 ## Every different set of tricks finished in one chain, as bit masks.
 var chain_masks: Dictionary = {}
 var _perfect_now: int = 0

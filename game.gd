@@ -28,6 +28,10 @@ var mode: Mode = Mode.LOADING
 var tuning: Tuning
 var profile: Profile
 var goals: Goals
+var journey: Journey
+var daily: Daily
+## True while the ride is one of the three daily tries.
+var is_daily: bool = false
 var run: RunSim
 var view: WorldView
 var ui: Ui = Ui.new()
@@ -69,6 +73,8 @@ var _freeze: float = 0.0
 var _warned_lasso: bool = false
 var _had_ribbons: bool = false
 var _slow: float = 0.0
+## The place whose postcard is shown when the ride is over.
+var _new_place: int = -1
 
 
 func _ready() -> void:
@@ -88,6 +94,7 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Style.release()
 	Icons.release()
+	Postcard.release()
 	DuneLayer.release()
 
 
@@ -100,6 +107,9 @@ func _load_next() -> void:
 			tuning = Tuning.load_default()
 			profile = Profile.load_from(save_path)
 			goals = Goals.new()
+			journey = Journey.new()
+			daily = Daily.new()
+			_check_day()
 			riders = Content.read("res://content/riders.json")["riders"]
 			kites = Content.read("res://content/kites.json")["kites"]
 			profile.rider = _entry(riders, profile.rider)["id"]
@@ -107,11 +117,14 @@ func _load_next() -> void:
 			sound = Sound.new()
 			add_child(sound)
 		1:
-			view = WorldView.new(tuning)
+			view = WorldView.new(tuning, kites[-1], riders[0])
 			add_child(view)
 			move_child(view, 0)
 		2:
-			ui.build(goals, riders, kites, tuning)
+			ui.build(goals, riders, kites, tuning, journey)
+			ui.story.ended.connect(_on_story_end)
+			# Every picture is drawn once while the loading picture hides it.
+			ui.story.play(0, "", true)
 		3:
 			_apply_settings()
 			_new_run(true)
@@ -123,6 +136,7 @@ func _load_next() -> void:
 			view.update(1.0 / 60.0, 1.0)
 		7:
 			ui.close_menus()
+			ui.story.close()
 			view.show_run(run, 1.0)
 	_load_step += 1
 	ui.loading.progress = minf(float(_load_step) / 8.0, 1.0)
@@ -140,6 +154,10 @@ func _loading(dt: float) -> void:
 		ui.loading.close()
 		mode = Mode.TITLE
 		ui.title.open()
+		if not profile.saw_story:
+			ui.story.play(0, "", true)
+			profile.saw_story = true
+			profile.save()
 		started_at = Time.get_ticks_msec()
 		if _corner_taps == -1:
 			_corner_taps = 0
@@ -167,17 +185,34 @@ func _new_run(at_title: bool, calm: bool = false) -> void:
 	if _run_number > 0 and run != null and not at_title:
 		start = run.ambience.day_time
 	_run_number += 1
-	run = RunSim.new(seed_value, tuning, start, _held_region, next_plan)
+	if is_daily:
+		seed_value = Daily.seed_of(daily.day)
+		start = Daily.hour_of(daily.day)
+	var place: int = 0 if is_daily else profile.start_place
+	run = RunSim.new(seed_value, tuning, start, -1 if is_daily else _held_region, PackedStringArray() if is_daily else next_plan, int(journey.places[place]["region"]))
 	run.set_calm(calm)
+	view.daily = daily if is_daily else null
+	view.rider_view.wear(riders[0] if is_daily else _entry(riders, profile.rider))
+	view.kite_view.wear(_entry(kites, profile.kite))
+	ui.title.set_start(place, journey.title(place))
+	if is_daily:
+		# The same for everyone: Mira, and nothing from the workshop.
+		run.stats.daily = 1
+		daily.begin()
+		_start_picture(at_title)
+		return
+	run.set_journey(journey, place, profile.place)
 	run.set_rider(_entry(riders, profile.rider))
 	run.rider.glide_factor = 1.0 + float(profile.glide_level) / 6.0
 	run.rider.flower_factor = 1.0 + 0.45 * float(profile.pull_level)
 	run.second_chances = 1 if profile.second_chance else 0
 	_hold_sky()
+	_start_picture(at_title)
+
+
+func _start_picture(at_title: bool) -> void:
 	if not at_title:
 		run.rider.place(3.0, 13.0)
-	view.rider_view.wear(_entry(riders, profile.rider))
-	view.kite_view.wear(_entry(kites, profile.kite))
 	_title_goal = 1.0 if at_title else 0.0
 	_steps_owed = 0.0
 	_over_time = 0.0
@@ -194,7 +229,7 @@ func _new_run(at_title: bool, calm: bool = false) -> void:
 func _prize_kite() -> Dictionary:
 	var last: Dictionary = kites[0]
 	for entry: Dictionary in kites:
-		if int(entry["price"]) < 0:
+		if int(entry["price"]) == -1:
 			last = entry
 			if not profile.kites.has(entry["id"]):
 				return entry
@@ -210,6 +245,69 @@ func _win_kite() -> void:
 		profile.kites.append(String(entry["id"]))
 		ui.toast("You won his kite: %s" % entry["name"])
 	profile.save()
+
+
+## A new day brings a new track and three new tries.
+func _check_day() -> void:
+	var today: String = Daily.today()
+	daily.day = today
+	if profile.daily_day != today:
+		profile.daily_day = today
+		profile.daily_tries = 0
+		profile.daily_best = 0.0
+	daily.load_ghost(_ghost_path())
+
+
+func _ghost_path() -> String:
+	return save_path.get_basename() + "_ghost.bin"
+
+
+func start_daily() -> void:
+	if profile.daily_tries >= Daily.TRIES or _after_fade.is_valid():
+		return
+	_through_fade(func() -> void:
+		menu = ""
+		ui.close_menus()
+		ui.title.close()
+		_begin_daily())
+
+
+func _begin_daily() -> void:
+	is_daily = true
+	profile.daily_tries += 1
+	profile.save()
+	_new_run(false)
+	mode = Mode.RUN
+	ui.hud.open()
+	ui.toast("Daily ride: try %d of %d" % [profile.daily_tries, Daily.TRIES])
+
+
+## Also a try that is given up counts, if it was the best one.
+func _bank_daily() -> void:
+	if is_daily and run.stats.distance > profile.daily_best:
+		profile.daily_best = run.stats.distance
+		daily.keep()
+		daily.save(_ghost_path())
+		profile.save()
+
+
+## A place she has never been to: its postcard, and rides may start there.
+func _arrive(place: int) -> void:
+	if place <= profile.place:
+		ui.toast(journey.title(place) + "!", true)
+		return
+	profile.place = place
+	ui.toast("You reached the %s!" % journey.title(place), true)
+	if place == journey.count() - 1 and not profile.kites.has("golden"):
+		profile.kites.append("golden")
+		ui.toast("The golden kite is yours")
+	_new_place = place
+	profile.save()
+
+
+func _on_story_end() -> void:
+	if mode == Mode.RESULTS and not ui.results.is_open and not _after_fade.is_valid():
+		ui.results.open()
 
 
 func _hold_sky() -> void:
@@ -229,6 +327,7 @@ func start_run(calm: bool = false) -> void:
 	_title_goal = 0.0
 	mode = Mode.RUN
 	_let_go()
+	ui.story.close()
 	ui.title.close()
 	ui.hud.open()
 
@@ -238,6 +337,11 @@ func ride_again() -> void:
 	_through_fade(func() -> void:
 		ui.results.close()
 		ui.pause.close()
+		_bank_daily()
+		if is_daily and profile.daily_tries < Daily.TRIES and daily.day == profile.daily_day:
+			_begin_daily()
+			return
+		is_daily = false
 		_new_run(false, calm)
 		mode = Mode.RUN
 		ui.hud.open())
@@ -249,6 +353,9 @@ func go_home() -> void:
 		ui.pause.close()
 		ui.hud.close()
 		ui.hint("", Vector2.ZERO)
+		_bank_daily()
+		is_daily = false
+		_check_day()
 		_new_run(true)
 		mode = Mode.TITLE
 		ui.title.open())
@@ -276,14 +383,23 @@ func _finish_run() -> void:
 		list.append([current[i]["text"], profile.goals_done.has(Goals.id_of(profile.level, i))])
 	goals.bank(profile, stats)
 	var best: bool = stats.distance > profile.best_distance and profile.runs > 0
+	var nearly: String = Nearly.line(run, profile, goals, journey, profile.daily_best if is_daily else profile.best_distance)
+	_bank_daily()
 	profile.runs += 1
 	profile.best_distance = maxf(profile.best_distance, stats.distance)
 	profile.best_score = maxi(profile.best_score, stats.score)
 	profile.flowers += stats.flowers
 	var reward: int = goals.level_up(profile)
 	profile.save()
-	ui.results.fill(run, profile, best, list, reward)
-	ui.results.open()
+	var again: String = "Ride again"
+	if is_daily and profile.daily_tries < Daily.TRIES:
+		again = "Try %d of %d" % [profile.daily_tries + 1, Daily.TRIES]
+	ui.results.fill(run, profile, best, list, reward, nearly, again)
+	if _new_place > 0:
+		ui.story.play(_new_place, journey.title(_new_place), false)
+		_new_place = -1
+	else:
+		ui.results.open()
 
 
 # ------------------------------------------------------------ the frame
@@ -373,6 +489,8 @@ func _simulate(dt: float) -> void:
 	_steps_owed += dt
 	while _steps_owed >= RunSim.DT:
 		_steps_owed -= RunSim.DT
+		if is_daily:
+			daily.write(run.rider)
 		run.step(_pressed, _released, _held)
 		_pressed = false
 		_released = false
@@ -382,6 +500,8 @@ func _after_step(dt: float) -> void:
 	if mode != Mode.RUN:
 		return
 	ui.hud.show_run(dt, run)
+	if run.rider.ability == RiderSim.Ability.BEAT and _slow <= 0.0:
+		run.rider.hear_beat(sound.music.beat_age, sound.music.beat_length)
 	ui.hud.show_guard(dt, run.chaser, run.rider.x, view.camera.left())
 	_teach()
 	var banked: int = 0
@@ -418,6 +538,12 @@ func _after_step(dt: float) -> void:
 			SimEvents.Type.MOMENT_DONE:
 				_buzz(60, 0.7)
 				_say("%s  +%d" % [(MOMENT_CLEAN if run.moment.clean else MOMENT_ENDS)[int(run.events.values[i])], run.moment.reward()], _beside(8.0, -5.0), Style.MARIGOLD, 46)
+			SimEvents.Type.PLACE:
+				_buzz(60, 0.7)
+				_arrive(int(run.events.values[i]))
+			SimEvents.Type.BEAT:
+				_buzz(40, 0.7)
+				_say("On the beat!", _beside(5.8, -4.4), Style.MARIGOLD, 46)
 			SimEvents.Type.CAMEL:
 				_buzz(20, 0.4)
 				var row: int = int(run.events.values[i])
@@ -536,15 +662,24 @@ func _on_action(what: String, value: Variant) -> void:
 	if what != "music" and what != "effects":
 		sound.play("tap", -9.0, 0.03)
 	match what:
-		"goals", "riders", "workshop", "settings":
+		"goals", "riders", "workshop", "settings", "journey", "daily":
 			if mode == Mode.TITLE and menu == "":
+				if what == "daily":
+					_check_day()
 				menu = what
+				ui.story.close()
 				ui.title.close()
 				ui.open_menu(what, profile)
 		"back":
 			_close_menu()
 		"calm":
 			start_run(true)
+		"daily_ride":
+			start_daily()
+		"start_place":
+			profile.start_place = clampi(int(value), 0, profile.place)
+			_changed()
+			_new_run(true)
 		"pause":
 			pause_run()
 		"resume":
@@ -574,6 +709,9 @@ func _on_action(what: String, value: Variant) -> void:
 			profile.save()
 		"reset":
 			profile.reset_progress()
+			_check_day()
+			daily.ghost.clear()
+			_new_run(true)
 			view.rider_view.wear(_entry(riders, profile.rider))
 			view.kite_view.wear(_entry(kites, profile.kite))
 			_changed()
@@ -663,6 +801,8 @@ func _let_go() -> void:
 func _press() -> void:
 	if mode == Mode.TITLE and menu == "" and not _after_fade.is_valid():
 		start_run()
+	elif mode == Mode.RESULTS and ui.story.is_open:
+		ui.story.skip()
 	elif mode == Mode.RUN:
 		_pressed = true
 	_held = mode == Mode.RUN
@@ -724,6 +864,8 @@ func go_back() -> void:
 		pause_run()
 	elif mode == Mode.PAUSED:
 		_on_action("resume", null)
+	elif mode == Mode.RESULTS and ui.story.is_open:
+		ui.story.skip()
 	elif mode == Mode.RESULTS:
 		go_home()
 	elif OS.has_feature("mobile"):

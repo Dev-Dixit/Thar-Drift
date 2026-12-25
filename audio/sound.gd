@@ -66,6 +66,9 @@ const EVENTS: Dictionary = {
 	SimEvents.Type.PLANKS: ["wood", 3, -14.0, 0.12],
 	SimEvents.Type.BONK: ["thud", 3, -4.0, 0.05],
 	SimEvents.Type.CALL: ["call", 3, -13.0, 0.04],
+	SimEvents.Type.BEAT: ["drum_low", 3, -3.0, 0.0],
+	SimEvents.Type.AIR_JUMP: ["jump", 3, -5.0, 0.05],
+	SimEvents.Type.PLACE: ["gong", 1, -5.0, 0.0],
 }
 const OTHERS: Dictionary = {"tap": 3, "goal": 1, "thunder": 1, "kaipoche": 3, "thud": 3, "cheer": 1}
 const LOOPS: PackedStringArray = ["wind", "storm", "sand", "rope", "stone", "water", "rain", "gallop"]
@@ -181,7 +184,7 @@ func react(events: SimEvents, fell: bool) -> void:
 				play("kaipoche", -5.0, 0.03)
 				if type == SimEvents.Type.CUT and events.values[i] > 1.5:
 					play("cheer", -6.0, 0.04)
-			SimEvents.Type.MOMENT_DONE:
+			SimEvents.Type.MOMENT_DONE, SimEvents.Type.PLACE:
 				play("cheer", -9.0, 0.03)
 			SimEvents.Type.CAMEL:
 				# Every back in a row rings the next note of the tune.
@@ -221,6 +224,7 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	_loop(dt, "water", 0.66 * quiet if rider.state == RiderSim.State.GROUND and rider.on_water else 0.0, 0.84 + 0.36 * speed, 7.0)
 	var near: float = clampf(1.0 - (rider.x - run.chaser.x) / 34.0, 0.0, 1.0) if run.chaser.state == ChaserSim.State.CHASE else 0.0
 	_loop(dt, "gallop", 0.75 * near * quiet, 1.0 + 0.012 * run.chaser.speed, 3.0)
+	music.drummer = riding and rider.ability == RiderSim.Ability.BEAT
 	music.update(dt, run, riding, night, gain(music_volume) * (0.45 if soft else 1.0))
 	var drone: float = gain(music_volume) * (0.45 if soft else 1.0) * 0.80 * (1.0 - 0.8 * music.hush)
 	_loop(dt, "drone_day", drone * (1.0 - night), 1.0, 0.25 + 2.5 * music.hush, false)

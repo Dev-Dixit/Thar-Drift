@@ -148,6 +148,16 @@ static func draw_kite(entry: Dictionary) -> ArrayMesh:
 				var x: float = -0.32 + 0.16 * float(k)
 				s.poly(PackedVector2Array([Vector2(x - 0.08, 0.26), Vector2(x + 0.08, 0.26), Vector2(x, 0.46)]), b)
 			s.stroke(PackedVector2Array([Vector2(-0.44, 0.25), Vector2(0.0, 0.29), Vector2(0.44, 0.25)]), 0.05, 0.05, b)
+		"sun":
+			# The heirloom: a sun with a face of gold thread.
+			for k: int in 12:
+				var d: Vector2 = Vector2.from_angle(TAU * float(k) / 12.0)
+				var far: float = 0.52 if k % 2 == 0 else 0.42
+				s.poly(PackedVector2Array([Vector2(0, -0.03) + d.rotated(-0.16) * 0.25, Vector2(0, -0.03) + d * far, Vector2(0, -0.03) + d.rotated(0.16) * 0.25]), b)
+			s.ellipse(Vector2(0, -0.03), 0.24, 0.24, b)
+			s.ellipse(Vector2(0, -0.03), 0.17, 0.17, c, Color.TRANSPARENT, 0.0, 16)
+			for at: Vector2 in [Vector2(0.62, -0.05), Vector2(-0.62, -0.05), Vector2(0, -0.72), Vector2(0, 0.62)]:
+				s.ellipse(at, 0.06, 0.06, c, Color.TRANSPARENT, 0.0, 12)
 		"tiger":
 			for side: float in [-1.0, 1.0]:
 				for k: int in 3:

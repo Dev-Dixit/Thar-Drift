@@ -164,8 +164,9 @@ func _meet(dt: float, rider: RiderSim) -> void:
 	if _met or not striking or low < 0.5:
 		return
 	var off: float = absf(string_y(rider.x) - rider.middle().y)
-	var near: bool = rider.is_flying() and rider.height() > 1.0 and off < _tuning.string_reach + 0.15
-	if near and rider.since_spin <= RivalSim.SPIN_GRACE:
+	var free: bool = rider.is_flying() and rider.height() > 1.0
+	var near: bool = free and off < _tuning.string_reach + 0.15
+	if free and off < rider.cut_reach() + 0.15 and rider.since_spin <= RivalSim.SPIN_GRACE:
 		_met = true
 		cuts += 1
 		RivalSim.reward(_tricks, _stats)
