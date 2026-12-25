@@ -63,8 +63,10 @@ func _unit() -> void:
 	for i: int in 900:
 		run.step(false, false, false)
 	expect(run.rider.speed <= tuning.speed_max + 0.001, "top speed is %.1f" % run.rider.speed)
-	# Speed is smooth on real ground when nothing is pressed.
+	# Speed is smooth on real ground when nothing is pressed. Only a touch-down
+	# may change it at once, because dunes are pumped, and only so much.
 	var worst: float = 0.0
+	var landing: float = 0.0
 	for s: int in 12:
 		run = RunSim.new(s, tuning)
 		run.set_calm(true)
@@ -72,12 +74,17 @@ func _unit() -> void:
 		run.rider.place(10.0, 17.0)
 		var last: float = run.rider.vx
 		while run.rider.x < 1200.0:
+			var flying: bool = run.rider.is_flying()
 			run.step(false, false, false)
 			run.terrain.elements.clear()
-			worst = maxf(worst, absf(run.rider.vx - last))
+			if flying and run.rider.is_grounded():
+				landing = maxf(landing, absf(run.rider.vx - last))
+			else:
+				worst = maxf(worst, absf(run.rider.vx - last))
 			last = run.rider.vx
 			run.events.clear()
 	expect(worst < 1.2, "largest speed change in one step is %.2f" % worst)
+	expect(landing < 8.0, "largest speed change in a landing is %.2f" % landing)
 	# Crashing: a bad landing angle, a rock, and breaking rocks while boosted.
 	run = _flat_run(0.15, 19.0)
 	run.step(true, false, true)
