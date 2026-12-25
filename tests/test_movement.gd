@@ -244,7 +244,8 @@ func _determinism() -> void:
 	var end: float = 0.0
 	for turn: int in 2:
 		var run: RunSim = RunSim.new(77, tuning)
-		run.set_calm(true)
+		# A real ride with every danger, guard and duel. Falls are part of it.
+		run.second_chances = 1000
 		run.rider.push_off()
 		var bot: Bot = Bot.new(77)
 		var step: int = 0

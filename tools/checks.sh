@@ -10,6 +10,12 @@ if want terrain; then
   sim terrain_a 120 -s tests/test_terrain.gd -- --from=0 --to=100
   sim terrain_b 120 -s tests/test_terrain.gd -- --from=100 --to=200
 fi
+want moments && sim moments 60 -s tests/test_moments.gd
+if want avoidable; then
+  sim avoidable_a 200 -s tests/test_avoidable.gd -- --from=0 --runs=20
+  sim avoidable_b 200 -s tests/test_avoidable.gd -- --from=20 --runs=20
+fi
+want fun && sim fun 300 -s tests/fun_report.gd
 want unit && sim audio 100 -s tests/test_audio.gd
 want performance && sim memory 200 -s tests/test_performance.gd -- --part=memory
 if want saves; then sim saves_write 60 -s tests/test_saves.gd -- --phase=write; fi
@@ -34,7 +40,13 @@ show determinism determinism
 show flip movement
 show forgiveness movement
 show terrain terrain_a terrain_b
+show moments moments
 show bot bot
+show avoidable avoidable_a avoidable_b
+if want fun; then
+  if grep -q '^FUN: ALL PASS$' "$OUT/fun.log" && grep -q '^EXIT 0$' "$OUT/fun.log" && [ -z "$(errors "$OUT/fun.log")" ]; then echo "PASS fun: $(grep -c '^PASS |' "$OUT/fun.log") of 9 targets, FUN: ALL PASS"
+  else echo "FAIL fun: $(grep -E '^FAIL|^EXIT' "$OUT/fun.log" | paste -sd ';')"; FAILED=1; fi
+fi
 show variety bot
 show android android
 show web web
