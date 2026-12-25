@@ -5,7 +5,7 @@ extends RefCounted
 
 ## More than the 1.2 seconds of warning that every danger must give, because the
 ## picture widens a moment later than she speeds up.
-const SEE_AHEAD: float = 1.50
+const SEE_AHEAD: float = 1.56
 const SHAKE_TIME: float = 0.14
 
 ## Centre of the view in metres, and the visible width in metres.
@@ -118,7 +118,7 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	aim(terrain, rx, ry, vx)
 	var smooth: float = _tuning.cam_smooth
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
-	var width_smooth: float = smooth * (1.1 if goal_width > width else 2.6)
+	var width_smooth: float = smooth * (0.78 if goal_width > width else 2.6)
 	var state: Vector2 = _damp(width, goal_width, _width_v, width_smooth, dt)
 	width = state.x
 	_width_v = state.y

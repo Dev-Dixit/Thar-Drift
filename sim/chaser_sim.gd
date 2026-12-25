@@ -6,8 +6,10 @@ extends RefCounted
 ## that puts him in front of her, or a friend on a second camel.
 
 enum State { OFF, BELL, CHASE, LOST }
+
 enum Habit { LASSO, SHORTCUT, PAIR }
 
+const FAIR: float = 0.4
 const FROM_DISTANCE: float = 900.0
 const BELL_TIME: float = 1.6
 const START_GAP: float = 24.0
@@ -43,6 +45,8 @@ var ahead: bool = false
 ## Where the sleeping guard was passed.
 var post: Element = null
 var _cut_in: float = 0.0
+## How long she has been on the sand since he rode in front of her.
+var _ready: float = 0.0
 var _tuning: Tuning
 var _terrain: Terrain
 var _events: SimEvents
@@ -213,7 +217,7 @@ func _take_short_cut(dt: float, rider: RiderSim, stats: RunStats) -> bool:
 	if _cut_in < 0.0:
 		return false
 	_cut_in += dt
-	if _cut_in < 3.2:
+	if _cut_in < 0.8:
 		return false
 	if rider.state == RiderSim.State.CRASH:
 		_give_up(rider, stats)
@@ -223,19 +227,23 @@ func _take_short_cut(dt: float, rider: RiderSim, stats: RunStats) -> bool:
 		x = rider.x - 60.0
 		prev_x = x
 		var place: float = rider.x + maxf(rider.vx, 14.0) * 1.7 + 6.0
-		if _cut_in > 4.4 and rider.is_grounded() and _is_clear(place, 34.0, place + 44.0) and _is_plain(place - 8.0, place + 24.0):
+		if _cut_in > 1.6 and _is_clear(place, 34.0, place + 44.0) and _is_plain(place - 8.0, place + 24.0):
 			ahead = true
 			x = place
 			prev_x = x
 			speed = 9.0
+			_ready = FAIR if rider.is_grounded() else 0.0
 			_events.add(SimEvents.Type.SHORTCUT)
-		elif _cut_in > 9.0:
+		elif _cut_in > 7.6:
 			_give_up(rider, stats)
 		return true
 	x += speed * dt
 	speed = move_toward(speed, 6.0, 4.0 * dt)
+	if rider.is_grounded():
+		_ready += dt
+	# Whoever comes down from a long flight right behind him is let through.
 	var gap: float = x - rider.x
-	if gap < 1.5 and gap > -1.8 and rider.height() < DUCK_HEIGHT and rider.state != RiderSim.State.ROPE and rider.safe_time <= 0.0:
+	if _ready >= FAIR and gap < 1.5 and gap > -1.8 and rider.height() < DUCK_HEIGHT and rider.state != RiderSim.State.ROPE and rider.safe_time <= 0.0:
 		rider.crash(RiderSim.Fall.CAUGHT)
 		_lose()
 	elif gap <= -1.8:

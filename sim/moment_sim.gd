@@ -171,7 +171,7 @@ func reward() -> int:
 
 ## What hunts her gets a little faster the further she has come.
 func _later(x: float) -> float:
-	return lerpf(0.99, 1.12, Terrain.difficulty(x))
+	return lerpf(0.99, 1.14, Terrain.difficulty(x))
 
 
 ## The high road only counts while she stays off the street.
@@ -193,7 +193,7 @@ func _rooftops(dt: float, rider: RiderSim) -> void:
 ## It is a little faster than she is. Every trick pushes it back, and
 ## landing it pushes once more.
 func _storm(dt: float, rider: RiderSim) -> void:
-	var speed: float = _tuning.storm_speed * lerpf(0.86, 1.0, smoothstep(0.0, 7.0, time)) * lerpf(1.0, 1.07, Terrain.difficulty(rider.x))
+	var speed: float = _tuning.storm_speed * lerpf(0.86, 1.0, smoothstep(0.0, 7.0, time)) * lerpf(1.0, 1.12, Terrain.difficulty(rider.x))
 	if _tricks.banks > _banks:
 		_banks = _tricks.banks
 		front -= _tuning.storm_shove * (0.9 if _tricks.last_perfect else 0.5)

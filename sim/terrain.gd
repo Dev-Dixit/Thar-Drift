@@ -13,7 +13,7 @@ const ROUTE_EVERY: float = 400.0
 const STRETCH_LOW: float = 0.94
 const STRETCH_HIGH: float = 1.07
 const HAZARD_GAP: float = 36.0
-const FULL_DIFFICULTY: float = 4200.0
+const FULL_DIFFICULTY: float = 3600.0
 const REGION_BLEND: float = 160.0
 const KEEP_BEHIND: float = 160.0
 const PIECES_PATH: String = "res://content/pieces.json"
@@ -134,7 +134,7 @@ func grid_slope(i: int) -> float:
 	return _s[i & MASK]
 
 
-## 0 at the start, 1 from 4,200 m on.
+## 0 at the start, 1 from 3,600 m on.
 static func difficulty(x: float) -> float:
 	return clampf(x / FULL_DIFFICULTY, 0.0, 1.0)
 
@@ -372,7 +372,7 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 		_next_duel = 1.0e9
 		_duel_end = start + 560.0
 		_duel_due = start + 1990.0
-		_next_moment = start + 580.0
+		_next_moment = start + 562.0
 		var e: Element = _new_element(Element.Kind.DUEL, start + 4.0, start + 560.0)
 		e.variant = _rng_items.randi_range(0, 2)
 	var route_room: float = ROUTE_EVERY - (start - _last_route)
@@ -395,7 +395,7 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 			_wave_length = _rng_shape.randf_range(480.0, 620.0)
 			return rest
 	var ready: float = 0.55 + 0.45 * clampf(start / 1800.0, 0.0, 1.0) + 0.4 * clampf((start - 1800.0) / 2000.0, 0.0, 1.0)
-	if start > _next_post and room > 160.0 and space > 260.0:
+	if start > _next_post and room > 160.0 and space > 200.0:
 		return _by_name["guard_post"]
 	var heat: float = lerpf(1.0, 3.0, smoothstep(0.1, 0.75, phase)) * ready
 	var next: Dictionary = _pick(start, region, "", heat, room)
@@ -445,7 +445,7 @@ func _end_moment(start: float) -> void:
 		var length: float = 0.0
 		for names: Array in _moments[_next_kind()]:
 			length += float(_by_name[names[0]]["length"])
-		_next_moment = clampf(_duel_due - length - 45.0, start + 210.0, start + 320.0)
+		_next_moment = clampf(_duel_due - length - 45.0, start + 190.0, start + 240.0)
 	# The road picks up again where the wave was, not from the bottom.
 	_wave_length = _rng_shape.randf_range(480.0, 620.0)
 	_wave_start = start - 0.35 * _wave_length
@@ -557,7 +557,7 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 	var chance: float = item.get("p", 1.0)
 	var hard: float = difficulty(at)
 	if kind == "rock" or kind == "pot":
-		chance = minf(chance * lerpf(0.8, 1.9, hard), 1.0)
+		chance = minf(chance * lerpf(0.8, 2.2, hard), 1.0)
 	if roll > chance or at < float(item.get("min", 0.0)):
 		return
 	match kind:
@@ -574,7 +574,7 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 			e.paired = second
 			_hazard_end = e.x1
 		"ravine":
-			var width: float = roundf(float(item["w"]) + 2.0 * hard * size_roll)
+			var width: float = roundf(float(item["w"]) + 3.0 * hard * size_roll)
 			var x0: float = roundf(at)
 			if x0 < SAFE_DISTANCE + 2.0 or x0 - _hazard_end < HAZARD_GAP:
 				return
@@ -652,6 +652,9 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 			_new_element(Element.Kind.WATER, at, start + float(item["to"]) * stretch)
 		"post":
 			_new_element(Element.Kind.POST, at, at + 5.0)
+			# A chase needs its time before something bigger scares him off, and
+			# an even, empty road for his tricks.
+			_plan.append("guard_road")
 			_next_post = at + _rng_shape.randf_range(900.0, 1150.0)
 		"flowers":
 			_add_flowers(item["mode"], at, start)

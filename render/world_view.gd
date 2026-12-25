@@ -227,6 +227,8 @@ func update(dt: float, alpha: float) -> void:
 		var wait: float = 1.0 - rider.beat_age / rider.beat_length
 		var near: float = minf(rider.beat_age, rider.beat_length - rider.beat_age)
 		_beat.position = Vector2(at.x, run.terrain.y_at(at.x))
+		if rider.beat_age < run.tuning.beat_window:
+			wait = 0.0
 		_beat.scale = Vector2(1.0 + 2.6 * wait, 0.35 + 0.65 * wait)
 		_beat.modulate = Color(1.0, 0.80, 0.35, 1.0) if near < run.tuning.beat_window else Color(1, 1, 1, 0.55)
 	_ring_time += dt

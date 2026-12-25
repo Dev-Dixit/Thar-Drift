@@ -406,6 +406,8 @@ func _stage(s: int, special: int) -> void:
 	var run: RunSim = game.run
 	if special >= 0:
 		run.rider.place(1000.0 if special < 8 else 300.0 if special == 9 else 500.0, 21.0)
+		if special == ChaserSim.Habit.SHORTCUT:
+			run.terrain._plan = PackedStringArray(["guard_road", "guard_road"])
 		run.terrain.ensure(run.rider.x + RunSim.GENERATE_AHEAD, run.rider.x)
 		if special < 8:
 			run.chaser.start(run.rider, special)
@@ -502,6 +504,8 @@ func _replay(inputs: PackedByteArray) -> void:
 	game._pressed = b & 1 != 0
 	game._released = b & 2 != 0
 	game._held = b & 4 != 0
+	# The scout heard no music, only its own even beat.
+	game.run.rider.hear_beat(fposmod(game.run.time, 1.1), 1.1)
 	# A hair less than one step, so there are never two steps in one tick.
 	game.tick(DT * 0.999)
 	if game.view.hidden_rivals() > 0 and not _told:
@@ -656,6 +660,7 @@ func _crop(name: String, at: Vector2) -> void:
 
 ## Eight moments, one above the other in two columns.
 func _strip(name: String, next: Callable) -> void:
+	print("SHOT %s at %d s" % [name, floori(Time.get_ticks_msec() / 1000.0)])
 	var sheet: Image = Image.create_empty(1600, 1440, false, Image.FORMAT_RGB8)
 	for k: int in 8:
 		var image: Image = await _capture()
