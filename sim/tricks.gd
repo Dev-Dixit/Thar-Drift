@@ -3,9 +3,9 @@ extends RefCounted
 ## The kite as combo meter: every trick ties a ribbon to its tail. Landing
 ## cleanly banks the points; the ribbons then fade one by one.
 
-enum Trick { FLIP, DOUBLE, TRIPLE, ROPE, WALL, AWNING, RAVINE, POT, ROCK, GLIDE, PERFECT }
+enum Trick { FLIP, DOUBLE, TRIPLE, ROPE, WALL, AWNING, RAVINE, POT, ROCK, GLIDE, PERFECT, ROOF, CART, CRUMBLE, NEAR, CUT }
 
-const POINTS: PackedInt32Array = [100, 180, 300, 60, 80, 60, 90, 50, 30, 60, 50]
+const POINTS: PackedInt32Array = [100, 220, 500, 60, 80, 60, 90, 60, 40, 60, 60, 70, 80, 70, 50, 300]
 const MAX_RIBBONS: int = 8
 
 var ribbons: int = 0
@@ -38,6 +38,29 @@ func add(trick: Trick, extra: float = 0.0) -> void:
 	_events.add(SimEvents.Type.RIBBON, float(ribbons))
 
 
+## Points without a ribbon: for near misses and broken things.
+func add_bonus(trick: Trick) -> void:
+	last_trick = trick
+	pending += POINTS[trick]
+	chain_mask |= 1 << trick
+
+
+## What this chain is worth if she lands now. Lost in a crash.
+func at_stake() -> int:
+	return pending * maxi(mini(ribbons, MAX_RIBBONS), 1)
+
+
+## Pays with ribbons. Returns false, and takes nothing, if there are too few.
+func spend(amount: int) -> bool:
+	if ribbons < amount:
+		return false
+	ribbons = mini(ribbons, MAX_RIBBONS) - amount
+	fade_timer = 0.0
+	_stats.ribbons_spent += amount
+	_events.add(SimEvents.Type.SPEND, float(amount))
+	return true
+
+
 func add_points(points: float) -> void:
 	pending += int(points)
 
@@ -52,7 +75,7 @@ func add_charge(amount: float) -> void:
 func bank(perfect: bool) -> void:
 	if perfect:
 		pending += POINTS[Trick.PERFECT]
-	var gained: int = pending * maxi(mini(ribbons, MAX_RIBBONS), 1)
+	var gained: int = at_stake()
 	pending = 0
 	chain_total += gained
 	_stats.score += gained
@@ -64,12 +87,14 @@ func bank(perfect: bool) -> void:
 	_events.add(SimEvents.Type.BANK, float(gained))
 
 
-## Ribbons wait until the boost is over, then leave one at a time.
-func step(dt: float, resting: bool) -> void:
-	if ribbons == 0 or not resting:
+## Ribbons wait until the boost is over, then leave one at a time. On a rope,
+## roof or wall the last one stays, so points at stake are not lost up there.
+func step(dt: float, resting: bool, stay: int = 0) -> void:
+	if ribbons <= stay or not resting:
 		return
 	fade_timer += dt
-	if fade_timer >= _tuning.ribbon_fade:
+	# A long tail is hard to keep: many ribbons leave faster than few.
+	if fade_timer >= _tuning.ribbon_fade * (1.0 - 0.05 * float(mini(ribbons, MAX_RIBBONS) - 1)):
 		fade_timer = 0.0
 		ribbons = mini(ribbons, MAX_RIBBONS) - 1
 		if ribbons == 0:
@@ -88,6 +113,7 @@ static func describe(mask: int) -> String:
 	const NAMES: PackedStringArray = [
 		"Flip", "Double flip", "Triple flip", "Rope", "Wall", "Awning",
 		"Ravine", "Pot", "Rock", "Glide", "Perfect",
+		"Rooftop", "Hay cart", "Crumbling ground", "Close call", "Kite cut",
 	]
 	var parts: PackedStringArray = PackedStringArray()
 	for i: int in range(NAMES.size() - 1, -1, -1):

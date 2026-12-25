@@ -4,11 +4,13 @@ extends RefCounted
 ## Angles are radians, clockwise on screen, so a backflip is negative.
 
 enum State { SIT, PUSH, GROUND, AIR, ROPE, WALL, GLIDE, CRASH }
-enum Fall { NONE, LANDING, ROCK, POT, RAVINE, CAUGHT }
+enum Fall { NONE, LANDING, ROCK, POT, RAVINE, CAUGHT, BEAM, CART }
 
 const PUSH_TIME: float = 1.15
 const HOLD_TO_FLIP_AFTER_JUMP: float = 0.17
 const BODY: float = 0.9
+const NEAR_WAIT: float = 6.0
+const RIBBON_PRICE: int = 2
 
 var state: State = State.SIT
 var x: float = 0.0
@@ -33,6 +35,9 @@ var on_water: bool = false
 var fall: Fall = Fall.NONE
 var flips_in_air: int = 0
 var ride: Element = null
+## Seconds since she was last turning fast enough to cut a string.
+var since_spin: float = 10.0
+var _since_near: float = 10.0
 ## Rider character multipliers, see content/riders.json.
 var speed_factor: float = 1.0
 var flip_factor: float = 1.0
@@ -74,6 +79,16 @@ func is_grounded() -> bool:
 	return state == State.GROUND or state == State.PUSH
 
 
+## The middle of her body, the part that meets strings and flowers.
+func middle() -> Vector2:
+	return Vector2(x, y - BODY)
+
+
+## How far her board is above the sand.
+func height() -> float:
+	return _terrain.y_at(x) - y
+
+
 func is_flying() -> bool:
 	return state == State.AIR or state == State.GLIDE
 
@@ -102,6 +117,8 @@ func step(dt: float, pressed: bool, released: bool, held: bool) -> void:
 	_since_press += dt
 	safe_time = maxf(safe_time - dt, 0.0)
 	stumble = maxf(stumble - dt, 0.0)
+	_since_near += dt
+	since_spin = 0.0 if state == State.AIR and spin < -deg_to_rad(_tuning.flip_speed) * flip_factor * 0.4 else since_spin + dt
 	_held = held
 	if pressed:
 		_since_press = 0.0
@@ -204,6 +221,7 @@ func _step_ground(dt: float) -> void:
 	var next_x: float = x + speed * inv * dt
 	var bend: float = (_terrain.slope_at(x + 0.6) - _terrain.slope_at(x - 0.4)) * inv * inv * inv
 	x = next_x
+	_strain(dt)
 	var in_gap: bool = _terrain.ravine_at(x) != null
 	if in_gap or speed * speed * bend > _tuning.gravity * inv * _tuning.ground_stick:
 		# The ground drops away faster than gravity pulls: she floats off.
@@ -216,6 +234,22 @@ func _step_ground(dt: float) -> void:
 	y = _terrain.y_at(x)
 	angle = atan(_terrain.slope_at(x))
 	_update_velocity_from_ground()
+
+
+## Crumbling ground gives way when she stays on it too long.
+func _strain(dt: float) -> void:
+	for e: Element in _terrain.elements:
+		if e.x0 > x:
+			return
+		if e.kind != Element.Kind.CRUMBLE or x > e.x1 or e.open:
+			continue
+		if e.clock < 0.0:
+			e.clock = 0.0
+			_events.add(SimEvents.Type.CRUMBLE_CRACK)
+		if safe_time <= 0.0:
+			e.clock += dt
+		if e.clock >= _tuning.crumble_time:
+			e.open = true
 
 
 func _jump() -> void:
@@ -262,7 +296,7 @@ func _will_land_within(t: float) -> bool:
 func _step_air(dt: float, pressed: bool, released: bool) -> void:
 	air_time += dt
 	_since_ground += dt
-	boost_time = maxf(boost_time - dt * 0.5, 0.0)
+	boost_time = maxf(boost_time - dt, 0.0)
 	if pressed:
 		if _may_coyote and _since_ground <= _tuning.coyote_time + 0.0001:
 			speed = sqrt(vx * vx + vy * vy)
@@ -329,9 +363,9 @@ func _check_surfaces() -> void:
 			break
 		if e.x1 < x:
 			continue
-		if e.kind == Element.Kind.ROPE and vy > 0.0 and x < e.x1 - 1.0:
-			var line: float = e.rope_y(x, _tuning.rope_sag)
-			if y >= line and _from_y <= e.rope_y(maxf(prev_x, e.x0), _tuning.rope_sag) + 0.05:
+		if (e.kind == Element.Kind.ROPE or e.kind == Element.Kind.ROOF) and vy > 0.0 and x < e.x1 - 1.0:
+			var line: float = e.line_y(x, _tuning.rope_sag)
+			if y >= line and _from_y <= e.line_y(maxf(prev_x, e.x0), _tuning.rope_sag) + 0.05:
 				var tilt: float = absf(angle_difference(angle, atan2(vy, vx)))
 				if tilt < deg_to_rad(80.0):
 					_catch_rope(e)
@@ -375,13 +409,24 @@ func _land() -> void:
 	var goal: float = atan(s)
 	var off: float = absf(angle_difference(angle, goal))
 	var force: float = maxf((vy - vx * s) * inv, 0.0)
-	if off > deg_to_rad(_tuning.clean_angle) and safe_time <= 0.0:
+	if off > deg_to_rad(_tuning.crash_angle) and safe_time <= 0.0:
 		crash(Fall.LANDING)
 		return
-	# Keep the forward flow: never lose more than a touch of speed on landing.
-	speed = clampf(maxf(vx * inv + vy * s * inv, vx * 0.985), 0.0, _tuning.speed_max)
+	# Pumping: a downhill turns the fall into speed, flat or rising sand eats some.
+	var flight: float = clampf(air_time / 0.9, 0.0, 1.0)
+	var downhill: float = clampf((s - 0.2) / 0.3, 0.0, 1.0)
+	var blunt: float = clampf((0.14 - s) / 0.25, 0.0, 1.0)
+	speed = maxf(vx * inv + vy * s * inv, vx * 0.985) * (1.0 - _tuning.pump_loss * blunt * flight)
+	speed = clampf(speed + _tuning.pump_gain * downhill * flight * (1.0 - speed / (_tuning.speed_max * 1.15)), 0.0, _tuning.speed_max)
+	if downhill > 0.5 and flight > 0.5:
+		_events.add(SimEvents.Type.PUMP, downhill * flight)
 	angle = goal
 	spin = 0.0
+	if air_time > 0.5:
+		_stats.big_airs += 1
+	if off > deg_to_rad(_tuning.clean_angle) and safe_time <= 0.0:
+		_land_sloppy(force)
+		return
 	var worth: bool = _tricks.pending > 0
 	var perfect: bool = off <= deg_to_rad(_tuning.perfect_angle) and worth
 	_set_state(State.GROUND)
@@ -397,6 +442,19 @@ func _land() -> void:
 	_update_velocity_from_ground()
 
 
+## Still on the board, but the chain, its points and a lot of speed are gone.
+func _land_sloppy(force: float) -> void:
+	_set_state(State.GROUND)
+	speed = maxf(speed * _tuning.sloppy_speed, _tuning.speed_min * 0.8)
+	boost_time = 0.0
+	stumble = 0.7
+	_tricks.end_chain()
+	_stats.count_perfect(false)
+	_stats.sloppies += 1
+	_events.add(SimEvents.Type.LAND_SLOPPY, force)
+	_update_velocity_from_ground()
+
+
 # ------------------------------------------------------------------- rope
 
 func _catch_rope(e: Element) -> void:
@@ -406,11 +464,15 @@ func _catch_rope(e: Element) -> void:
 	speed = clampf(maxf(sqrt(vx * vx + vy * vy) * 0.96, vx), 0.0, _tuning.speed_max)
 	spin = 0.0
 	_set_state(State.ROPE)
+	var is_rope: bool = e.kind == Element.Kind.ROPE
 	if not e.used:
 		e.used = true
-		_stats.ropes += 1
-		_tricks.add(Tricks.Trick.ROPE)
-	_events.add(SimEvents.Type.ROPE_ON, vy)
+		if is_rope:
+			_stats.ropes += 1
+		else:
+			_stats.roofs += 1
+		_tricks.add(Tricks.Trick.ROPE if is_rope else Tricks.Trick.ROOF)
+	_events.add(SimEvents.Type.ROPE_ON if is_rope else SimEvents.Type.ROOF_ON, vy)
 
 
 func _step_rope(dt: float) -> void:
@@ -422,12 +484,17 @@ func _step_rope(dt: float) -> void:
 		_after_jump()
 		return
 	var sag: float = _tuning.rope_sag
+	var is_rope: bool = e.kind == Element.Kind.ROPE
+	_tricks.step(dt, true, 1)
 	e.load_amount = move_toward(e.load_amount, 1.0, dt * 5.0)
-	var s: float = clampf((e.rope_y(x + 0.5, sag) - e.rope_y(x - 0.5, sag)), -0.6, 0.8)
-	_slide(dt, s, _drag() * 0.8, 0.6)
+	var s: float = clampf((e.line_y(x + 0.5, sag) - e.line_y(x - 0.5, sag)), -0.6, 0.8)
+	_slide(dt, s, _drag() * (0.8 if is_rope else 0.9), 0.6)
 	var inv: float = 1.0 / sqrt(1.0 + s * s)
 	x += speed * inv * dt
-	_stats.rope_metres += speed * dt
+	if is_rope:
+		_stats.rope_metres += speed * dt
+	else:
+		_stats.roof_metres += speed * dt
 	_tricks.add_points(_carry(dt))
 	if x >= e.x1:
 		vx = speed * inv
@@ -437,7 +504,7 @@ func _step_rope(dt: float) -> void:
 		_leave_ground(true)
 		return
 	e.load_x = x
-	y = e.rope_y(x, sag)
+	y = e.line_y(x, sag)
 	vx = speed * inv
 	vy = speed * s * inv
 	angle = lerp_angle(angle, atan(s), 1.0 - exp(-14.0 * dt))
@@ -480,6 +547,7 @@ func _step_wall(dt: float, pressed: bool) -> void:
 		_after_jump()
 		return
 	var s: float = _terrain.slope_at(x)
+	_tricks.step(dt, true, 1)
 	_slide(dt, maxf(s, 0.05), _drag(), 1.5)
 	vx = move_toward(vx, speed, 20.0 * dt)
 	vy = lerpf(vy, vx * s + 0.9, 1.0 - exp(-7.0 * dt))
@@ -520,6 +588,7 @@ func _step_glide(dt: float, pressed: bool) -> void:
 	air_time += dt
 	glide_left -= dt
 	_stats.glide_seconds += dt
+	_tricks.step(dt, true, 1)
 	_tricks.charge = clampf(glide_left / (_tuning.glide_time * glide_factor), 0.0, 0.99)
 	_tricks.add_points(_carry(dt))
 	if pressed:
@@ -575,8 +644,18 @@ func _touch_elements() -> void:
 					if state == State.AIR or state == State.GLIDE:
 						_tricks.add(Tricks.Trick.RAVINE)
 					_events.add(SimEvents.Type.RAVINE)
-			Element.Kind.ROCK, Element.Kind.POT:
+			Element.Kind.ROCK, Element.Kind.POT, Element.Kind.CART:
 				_hit(e)
+			Element.Kind.BEAM:
+				_pass_beam(e)
+			Element.Kind.CRUMBLE:
+				if not e.used and x > e.x1:
+					e.used = true
+					if e.clock >= 0.0 and state != State.CRASH:
+						_stats.crumbles += 1
+						if is_flying():
+							_tricks.add(Tricks.Trick.CRUMBLE)
+						_events.add(SimEvents.Type.CRUMBLE)
 	if water != on_water:
 		on_water = water
 		_events.add(SimEvents.Type.WATER_ON if water else SimEvents.Type.WATER_OFF)
@@ -603,33 +682,100 @@ func _pick_flowers(e: Element, reach: float) -> void:
 		_events.add(SimEvents.Type.FLOWER, float(_flower_row))
 
 
+## Rocks, pots and carts. Two ribbons buy a way through, otherwise she falls.
 func _hit(e: Element) -> void:
-	if e.broken or x < e.x0 or prev_x > e.x1 or state == State.CRASH:
+	if e.broken or e.used or x < e.x0 or state == State.CRASH:
 		return
-	# The rock is round: its edges are lower than its middle.
-	var middle: float = (e.x0 + e.x1) * 0.5
-	var f: float = clampf(absf(x - middle) / ((e.x1 - e.x0) * 0.5), 0.0, 1.0)
-	var top: float = _terrain.y_at(x) - e.h * 0.85 * sqrt(1.0 - f * f)
+	if prev_x > e.x1:
+		e.used = true
+		if e.closest < _tuning.near_gap and _since_near >= NEAR_WAIT and is_flying():
+			_since_near = 0.0
+			_stats.near_misses += 1
+			_tricks.add_bonus(Tricks.Trick.NEAR)
+			_events.add(SimEvents.Type.NEAR_MISS)
+		return
+	var top: float = _terrain.y_at(x) - e.h
+	if e.kind != Element.Kind.CART:
+		# The rock is round: its edges are lower than its middle.
+		var f: float = clampf(absf(x - (e.x0 + e.x1) * 0.5) / ((e.x1 - e.x0) * 0.5), 0.0, 1.0)
+		top = _terrain.y_at(x) - e.h * 0.85 * sqrt(1.0 - f * f)
+	e.closest = minf(e.closest, top - y)
 	if y < top:
 		return
-	var is_pot: bool = e.kind == Element.Kind.POT
-	if boost_time > 0.0 or safe_time > 0.0:
-		e.broken = true
-		if safe_time > 0.0 and boost_time <= 0.0:
-			return
-		if is_pot:
-			_stats.pots += 1
-			_tricks.add(Tricks.Trick.POT)
-		else:
-			_stats.rocks_broken += 1
-			_tricks.add(Tricks.Trick.ROCK)
-		_events.add(SimEvents.Type.POT if is_pot else SimEvents.Type.ROCK_BREAK)
-		if state == State.GROUND:
-			_tricks.bank(false)
-			boost_time = maxf(boost_time, 0.6)
+	if e.kind == Element.Kind.CART and vy > 1.0 and is_flying() and prev_y <= top + 0.45:
+		_bounce_on_hay(e, top)
 		return
-	e.broken = calm
-	crash(Fall.POT if is_pot else Fall.ROCK)
+	if _pay(e):
+		return
+	match e.kind:
+		Element.Kind.ROCK:
+			crash(Fall.ROCK)
+		Element.Kind.POT:
+			crash(Fall.POT)
+		_:
+			crash(Fall.CART)
+
+
+## Breaks an obstacle for two ribbons. False means she could not pay.
+func _pay(e: Element) -> bool:
+	if safe_time > 0.0:
+		e.broken = true
+		return true
+	if not _tricks.spend(RIBBON_PRICE):
+		e.broken = calm
+		return false
+	e.broken = true
+	match e.kind:
+		Element.Kind.ROCK:
+			_stats.rocks_broken += 1
+			_tricks.add_bonus(Tricks.Trick.ROCK)
+			_events.add(SimEvents.Type.ROCK_BREAK)
+		Element.Kind.POT:
+			_stats.pots += 1
+			_tricks.add_bonus(Tricks.Trick.POT)
+			_events.add(SimEvents.Type.POT)
+		_:
+			_events.add(SimEvents.Type.CART_BREAK, 1.0 if e.kind == Element.Kind.BEAM else 0.0)
+	if state == State.GROUND:
+		_tricks.bank(false)
+	return true
+
+
+func _bounce_on_hay(e: Element, top: float) -> void:
+	y = top
+	vy = -_tuning.cart_bounce * sqrt(jump_factor)
+	e.used = true
+	e.bounce_age = 0.0
+	_stats.carts += 1
+	_leave_ground(false)
+	_press_flips = _held
+	_tricks.add(Tricks.Trick.CART)
+	_events.add(SimEvents.Type.CART)
+
+
+## A low beam: fine on the sand, bad for anyone in the middle of a jump.
+func _pass_beam(e: Element) -> void:
+	if e.used or e.broken or x < e.x0:
+		return
+	var up: float = height()
+	if is_flying() and up > 0.45 and up < e.h + 0.65:
+		if not _pay(e):
+			crash(Fall.BEAM)
+		return
+	if x > e.x1:
+		e.used = true
+		_stats.beams += 1
+		_events.add(SimEvents.Type.BEAM)
+
+
+## A yank from behind: the guard's lasso, or a rival's string.
+func tug(keep: float) -> void:
+	speed *= keep
+	vx *= keep
+	stumble = 0.7
+	boost_time = 0.0
+	if state == State.GROUND:
+		_update_velocity_from_ground()
 
 
 # ------------------------------------------------------------------ crash
@@ -642,6 +788,8 @@ func crash(reason: Fall) -> void:
 	_stats.count_perfect(false)
 	boost_time = 0.0
 	on_water = false
+	if reason == Fall.BEAM:
+		vx *= 0.4
 	_set_state(State.CRASH)
 	if reason == Fall.RAVINE:
 		vx = minf(vx, 1.0) * 0.1

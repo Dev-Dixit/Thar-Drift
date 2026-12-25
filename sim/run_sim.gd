@@ -12,6 +12,8 @@ var rider: RiderSim
 var tricks: Tricks
 var chaser: ChaserSim
 var ambience: Ambience
+var rivals: RivalSim
+var duel: DuelSim
 var stats: RunStats = RunStats.new()
 var events: SimEvents = SimEvents.new()
 var seed_value: int = 0
@@ -22,20 +24,24 @@ var time: float = 0.0
 var over: bool = false
 
 
-func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3, only_region: int = -1) -> void:
+func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3, only_region: int = -1, plan: PackedStringArray = PackedStringArray()) -> void:
 	seed_value = seed_in
 	tuning = tuning_in
-	terrain = Terrain.new(seed_in, tuning, only_region)
+	terrain = Terrain.new(seed_in, tuning, only_region, plan)
 	terrain.ensure(GENERATE_AHEAD, 0.0)
 	tricks = Tricks.new(tuning, events, stats)
 	rider = RiderSim.new(tuning, terrain, events, tricks, stats)
 	chaser = ChaserSim.new(tuning, terrain, events)
+	rivals = RivalSim.new(tuning, terrain, events, tricks, stats)
+	duel = DuelSim.new(tuning, terrain, events, tricks, stats)
 	ambience = Ambience.new(seed_in, start_time)
 
 
 func set_calm(value: bool) -> void:
 	calm = value
 	rider.calm = value
+	if value:
+		terrain.make_calm(rider.x)
 
 
 ## Applies a rider entry from riders.json.
@@ -54,8 +60,12 @@ func step(pressed: bool, released: bool, held: bool) -> void:
 	var before: float = rider.x
 	rider.step(DT, pressed, released, held)
 	terrain.ensure(rider.x + GENERATE_AHEAD, rider.x)
+	terrain.step(DT, rider.x)
+	rivals.step(DT, rider)
 	if not calm:
-		chaser.step(DT, rider, stats)
+		duel.step(DT, rider)
+		if not duel.is_active():
+			chaser.step(DT, rider, stats)
 	ambience.step(DT)
 	if rider.state == RiderSim.State.CRASH:
 		if rider.state_time > 0.75 and (calm or second_chances > 0):
@@ -86,5 +96,5 @@ func fingerprint() -> int:
 	return hash([
 		rider.x, rider.y, rider.vx, rider.vy, rider.angle, rider.speed, rider.state,
 		stats.score, stats.flowers, stats.flips, tricks.charge, chaser.x, ambience.day_time,
-		ambience.weather, terrain.generated_to, terrain.elements.size(),
+		ambience.weather, terrain.generated_to, chaser.second_x, duel.cuts, stats.cuts, stats.near_misses, terrain.elements.size(),
 	])

@@ -8,7 +8,10 @@ const RING: int = 2048
 const MASK: int = RING - 1
 const START_X: int = -192
 const JOIN_SLOPE: float = 0.15
-const SAFE_DISTANCE: float = 250.0
+const SAFE_DISTANCE: float = 120.0
+const ROUTE_EVERY: float = 400.0
+const STRETCH_LOW: float = 0.94
+const STRETCH_HIGH: float = 1.07
 const HAZARD_GAP: float = 36.0
 const FULL_DIFFICULTY: float = 6000.0
 const REGION_BLEND: float = 160.0
@@ -16,6 +19,7 @@ const KEEP_BEHIND: float = 160.0
 const PIECES_PATH: String = "res://content/pieces.json"
 
 static var _piece_cache: Array = []
+static var _openings: Array = []
 
 var seed_value: int = 0
 var elements: Array[Element] = []
@@ -32,14 +36,29 @@ var _rng_region: RandomNumberGenerator = RandomNumberGenerator.new()
 var _next_id: int = 1
 var _hazard_end: float = -1000.0
 var _last_piece: String = ""
-var _last_post: float = -10000.0
+var _next_post: float = 0.0
+## Where the ground bends sharply on purpose, as start and end.
+var lips: PackedVector2Array = PackedVector2Array()
+## Where the path splits into a high and a low route, as start and end.
+var routes: PackedVector2Array = PackedVector2Array()
+## Calm rides use only the gentle pieces of the first version.
+var calm: bool = false
+var _plan: PackedStringArray = PackedStringArray()
+var _wave_start: float = 0.0
+var _wave_length: float = 560.0
+var _last_route: float = 0.0
+var _next_duel: float = 0.0
+var _duel_end: float = -1.0
+var _by_name: Dictionary = {}
+var _last_was_first: bool = false
 var _est_speed: float = 17.0
 var _region_starts: PackedFloat64Array = PackedFloat64Array([-10000.0])
 var _region_kinds: PackedInt32Array = PackedInt32Array([0])
 var _region_end: float = 0.0
 
 
-func _init(seed_in: int, tuning: Tuning, only: int = -1) -> void:
+## plan names the first pieces. Without one, one of the openings is chosen.
+func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray = PackedStringArray()) -> void:
 	only_region = only
 	seed_value = seed_in
 	_tuning = tuning
@@ -52,7 +71,17 @@ func _init(seed_in: int, tuning: Tuning, only: int = -1) -> void:
 	_rng_region.seed = hash([seed_in, "region"])
 	_region_end = _rng_region.randf_range(560.0, 760.0)
 	if _piece_cache.is_empty():
-		_piece_cache = Content.read(PIECES_PATH)["pieces"]
+		var data: Dictionary = Content.read(PIECES_PATH)
+		_piece_cache = data["pieces"]
+		_openings = data["openings"]
+	for piece: Dictionary in _piece_cache:
+		_by_name[piece["name"]] = piece
+	_plan = plan
+	if plan.is_empty():
+		_plan = PackedStringArray(_openings[_rng_shape.randi_range(0, _openings.size() - 1)])
+	_next_post = _rng_shape.randf_range(880.0, 1040.0)
+	_next_duel = _rng_shape.randf_range(1450.0, 1750.0)
+	_wave_length = _rng_shape.randf_range(520.0, 640.0)
 	if only_region >= 0:
 		_region_kinds[0] = only_region
 		_region_end = 1.0e12
@@ -121,7 +150,7 @@ func ravine_at(x: float) -> Element:
 	for e: Element in elements:
 		if e.x0 > x:
 			break
-		if e.kind == Element.Kind.RAVINE and x < e.x1:
+		if x < e.x1 and e.is_gap():
 			return e
 	return null
 
@@ -134,18 +163,55 @@ func ensure(x: float, behind: float) -> void:
 		_add_piece()
 	while not elements.is_empty() and elements[0].x1 < behind - KEEP_BEHIND:
 		elements.remove_at(0)
+	while not lips.is_empty() and lips[0].y < behind - KEEP_BEHIND:
+		lips.remove_at(0)
+	while routes.size() > 1 and routes[0].y < behind - KEEP_BEHIND:
+		routes.remove_at(0)
 	while _region_starts.size() > 2 and _region_starts[1] < behind - KEEP_BEHIND * 2.0:
 		_region_starts.remove_at(0)
 		_region_kinds.remove_at(0)
 
 
-## The crest Mira sits on at the title, then a gentle run-in.
+## The crest Mira sits on at the title, then the first slope.
 func _opening() -> void:
 	_lay_keys(PackedVector2Array([
 		Vector2(0, 0.06), Vector2(120, 0.10), Vector2(172, -0.17), Vector2(192, 0.03),
-		Vector2(214, 0.33), Vector2(250, 0.16), Vector2(278, 0.03), Vector2(312, 0.22), Vector2(342, JOIN_SLOPE),
-	]), 342)
-	_add_flowers_ground(62.0, 7)
+		Vector2(212, 0.33), Vector2(230, JOIN_SLOPE),
+	]), 230)
+
+
+## A calm ride: takes away everything wild that is not yet in sight.
+func make_calm(from: float) -> void:
+	calm = true
+	_plan.clear()
+	for i: int in range(elements.size() - 1, -1, -1):
+		var e: Element = elements[i]
+		if e.kind >= Element.Kind.BEAM and e.kind != Element.Kind.ROOF and e.x0 > from:
+			elements.remove_at(i)
+
+
+## Moves what moves by itself: hay carts roll once she comes near.
+func step(dt: float, rider_x: float) -> void:
+	for i: int in elements.size():
+		var e: Element = elements[i]
+		if e.x0 > rider_x + 80.0:
+			break
+		if e.kind != Element.Kind.CART or e.broken or e.used:
+			continue
+		if e.clock < 0.0 and e.x0 - rider_x < 62.0:
+			e.clock = 0.0
+		if e.clock < 0.0 or e.clock > 5.0:
+			continue
+		e.clock += dt
+		var roll: float = _tuning.cart_speed * smoothstep(0.0, 0.6, e.clock) * (1.0 - smoothstep(4.0, 5.0, e.clock)) * dt
+		e.x0 += roll
+		e.x1 += roll
+		var k: int = i
+		while k + 1 < elements.size() and elements[k + 1].x0 < elements[k].x0:
+			var other: Element = elements[k + 1]
+			elements[k + 1] = elements[k]
+			elements[k] = other
+			k += 1
 
 
 func _add_piece() -> void:
@@ -164,12 +230,15 @@ func _add_piece() -> void:
 		_region_kinds.append(next)
 		_region_end = start + _rng_region.randf_range(560.0, 760.0) * (1.0 if start < 2000.0 else 1.35)
 	var region: int = _region_kinds[_region_kinds.size() - 1]
+	var planned: bool = not _plan.is_empty()
 	var piece: Dictionary = _choose_piece(start, region)
 	_last_piece = piece["name"]
-	var stretch: float = _rng_shape.randf_range(0.94, 1.18)
+	var stretch: float = _rng_shape.randf_range(STRETCH_LOW, 1.0 if planned else STRETCH_HIGH)
 	var length: int = roundi(float(piece["length"]) * stretch)
 	stretch = float(length) / float(piece["length"])
 	var swell: float = _rng_shape.randf_range(0.86, 1.0 + 0.14 * difficulty(start))
+	if piece.has("lips"):
+		swell = _rng_shape.randf_range(0.93, 0.98)
 	# Steer the long-term fall back to 15 percent.
 	var ideal: float = (start - float(START_X)) * JOIN_SLOPE
 	var bias: float = clampf((ideal - _y[generated_to & MASK]) / 500.0, -0.05, 0.05)
@@ -182,6 +251,12 @@ func _add_piece() -> void:
 			s = JOIN_SLOPE + (s - JOIN_SLOPE) * swell + bias
 		keys.append(Vector2(float(pair[0]) * stretch, s))
 	_lay_keys(keys, length)
+	if piece.has("lips"):
+		for lip: Array in piece["lips"]:
+			lips.append(Vector2(start + float(lip[0]) * stretch - 1.0, start + float(lip[1]) * stretch + 1.0))
+	if piece.has("route"):
+		routes.append(Vector2(start + float(piece["route"][0]) * stretch, start + float(piece["route"][1]) * stretch))
+		_last_route = routes[routes.size() - 1].x
 	for item: Dictionary in piece["items"]:
 		_add_item(item, start, stretch)
 	elements.sort_custom(_by_start)
@@ -191,30 +266,71 @@ static func _by_start(a: Element, b: Element) -> bool:
 	return a.x0 < b.x0 or (a.x0 == b.x0 and a.id < b.id)
 
 
+## The director. A named plan first, then a route when one is due, a duel, or
+## a piece that fits the wave: build up, a peak, and a short rest.
 func _choose_piece(start: float, region: int) -> Dictionary:
+	if not _plan.is_empty():
+		var name: String = _plan[0]
+		_plan.remove_at(0)
+		return _by_name[name]
+	if calm:
+		return _pick(start, region, "calm", 0.0)
+	var phase: float = (start - _wave_start) / _wave_length
+	if start > _next_duel:
+		_next_duel = start + _rng_shape.randf_range(1500.0, 1800.0)
+		_duel_end = start + 560.0
+		var e: Element = _new_element(Element.Kind.DUEL, start + 4.0, start + 560.0)
+		e.variant = _rng_items.randi_range(0, 2)
+	var room: float = ROUTE_EVERY - (start - _last_route)
+	if start < _duel_end:
+		var found: Dictionary = _pick(start, region, "duel", 2.0, room)
+		return found if not found.is_empty() else _pick(start, region, "route", 2.0)
+	if phase >= 0.84:
+		var rest: Dictionary = _pick(start, region, "rest", 0.0, room)
+		if not rest.is_empty():
+			_wave_start = start + float(rest["length"])
+			_wave_length = _rng_shape.randf_range(480.0, 620.0)
+			return rest
+	var ready: float = 0.55 + 0.45 * clampf(start / 1800.0, 0.0, 1.0) + 0.4 * clampf((start - 1800.0) / 2000.0, 0.0, 1.0)
+	if start > _next_post and room > 160.0:
+		return _by_name["guard_post"]
+	var heat: float = lerpf(1.0, 3.0, smoothstep(0.1, 0.75, phase)) * ready
+	var next: Dictionary = _pick(start, region, "", heat, room)
+	return next if not next.is_empty() else _pick(start, region, "route", heat)
+
+
+## Picks by weight among the pieces of a group. Empty if nothing fits before
+## the next route has to begin.
+func _pick(start: float, region: int, group: String, heat: float, room: float = 1.0e9) -> Dictionary:
 	var total: float = 0.0
-	for pass_index: int in 2:
+	for turn: int in 2:
 		var pick: float = _rng_shape.randf() * total
 		for piece: Dictionary in _piece_cache:
-			var weight: float = _piece_weight(piece, start, region)
-			if pass_index == 0:
+			var weight: float = _piece_weight(piece, start, region, group, heat, room)
+			if turn == 0:
 				total += weight
-			else:
+			elif weight > 0.0:
 				pick -= weight
-				if weight > 0.0 and pick <= 0.0:
+				if pick <= 0.0:
 					return piece
-	return _piece_cache[0]
+	return {}
 
 
-func _piece_weight(piece: Dictionary, start: float, region: int) -> float:
+func _piece_weight(piece: Dictionary, start: float, region: int, group: String, heat: float, room: float) -> float:
 	var regions: Array = piece["regions"]
-	if start < float(piece["min"]) or not regions.has(float(region)):
+	var groups: String = piece.get("group", "")
+	if start < float(piece["min"]) or not regions.has(float(region)) or piece["name"] == _last_piece:
 		return 0.0
-	if piece["name"] == _last_piece:
+	if group == "calm":
+		return piece["weight"] if piece.has("calm") else 0.0
+	if groups != group or (piece.has("calm") and groups == "" and not piece.has("heat")):
+		return 0.0
+	if group != "route" and float(piece["length"]) * STRETCH_HIGH + 50.0 > room:
 		return 0.0
 	if piece["name"] == "guard_post":
-		return 0.0 if start - _last_post < 1100.0 else float(piece["weight"])
-	return piece["weight"]
+		return 0.0
+	var off: float = float(piece.get("heat", 1.0)) - heat
+	return float(piece["weight"]) * exp(-off * off * 0.8)
 
 
 ## Integrates the slope keys into the height grid, one sample per metre.
@@ -278,22 +394,26 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 	var chance: float = item.get("p", 1.0)
 	var hard: float = difficulty(at)
 	if kind == "rock" or kind == "pot":
-		chance *= lerpf(0.72, 1.0, hard)
+		chance = minf(chance * lerpf(0.8, 1.2, hard), 1.0)
 	if roll > chance or at < float(item.get("min", 0.0)):
 		return
 	match kind:
 		"rock", "pot":
-			if at < SAFE_DISTANCE + 10.0 or at - _hazard_end < HAZARD_GAP:
+			var second: bool = item.has("pair") and _last_was_first
+			_last_was_first = false
+			if at < SAFE_DISTANCE + 2.0 or (at - _hazard_end < HAZARD_GAP and not second) or (item.has("pair") and int(item["pair"]) == 2 and not second):
 				return
+			_last_was_first = item.has("pair")
 			var tall: float = lerpf(0.75, 1.0 + 0.25 * hard, size_roll) if kind == "rock" else 0.95
 			var half: float = tall * 0.8
 			var e: Element = _new_element(Element.Kind.ROCK if kind == "rock" else Element.Kind.POT, at - half, at + half)
 			e.h = tall
+			e.paired = second
 			_hazard_end = e.x1
 		"ravine":
 			var width: float = roundf(float(item["w"]) + 2.0 * hard * size_roll)
 			var x0: float = roundf(at)
-			if x0 < SAFE_DISTANCE + 20.0 or x0 - _hazard_end < HAZARD_GAP:
+			if x0 < SAFE_DISTANCE + 2.0 or x0 - _hazard_end < HAZARD_GAP:
 				return
 			_new_element(Element.Kind.RAVINE, x0, x0 + width)
 			_hazard_end = x0 + width
@@ -307,11 +427,42 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 				e.poles.append(y_at(px) - lerpf(item["h0"], item["h1"], f))
 			e.y0 = e.poles[0]
 			e.y1 = e.poles[spans]
+		"roof":
+			var to: float = start + float(item["to"]) * stretch
+			var e: Element = _new_element(Element.Kind.ROOF, at, to)
+			e.y0 = y_at(at) - float(item["h0"])
+			e.y1 = y_at(to) - float(item["h1"])
+			# Never lower than a person over the ground in between.
+			var raise: float = 0.0
+			for i: int in 9:
+				var f: float = float(i) / 8.0
+				raise = maxf(raise, lerpf(e.y0, e.y1, f) - (y_at(lerpf(at, to, f)) - 2.7))
+			e.y0 -= raise
+			e.y1 -= raise
+			e.poles = PackedFloat64Array([e.y0, e.y1])
+		"beam", "cart", "crumble":
+			if at < SAFE_DISTANCE + 2.0 or at - _hazard_end < HAZARD_GAP:
+				return
+			match kind:
+				"beam":
+					var e: Element = _new_element(Element.Kind.BEAM, at - 0.35, at + 0.35)
+					e.h = 2.45
+					_hazard_end = e.x1
+				"cart":
+					var e: Element = _new_element(Element.Kind.CART, at - 1.6, at + 1.6)
+					e.h = 1.35
+					# It may roll this far before she meets it.
+					_hazard_end = e.x1 + _tuning.cart_speed * 4.6
+				"crumble":
+					var e: Element = _new_element(Element.Kind.CRUMBLE, roundf(at), roundf(start + float(item["to"]) * stretch))
+					_hazard_end = e.x1
+		"rival":
+			_add_rival(at, item)
 		"wall":
 			var e: Element = _new_element(Element.Kind.WALL, at, start + float(item["to"]) * stretch)
 			e.h = item["h"]
 		"awning":
-			var spot: float = _awning_spot(start + float(item["from"]) * stretch, item["h"]) if item.has("from") else _next_awning_spot(start, item["h"])
+			var spot: float = at if not item.has("from") and item.has("spot") or item["w"] > 8.5 else _awning_spot(start + float(item["from"]) * stretch, item["h"]) if item.has("from") else _next_awning_spot(start, item["h"])
 			if spot < 0.0:
 				return
 			var e: Element = _new_element(Element.Kind.AWNING, spot - float(item["w"]) * 0.5, spot + float(item["w"]) * 0.5)
@@ -322,9 +473,32 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 			_new_element(Element.Kind.WATER, at, start + float(item["to"]) * stretch)
 		"post":
 			_new_element(Element.Kind.POST, at, at + 5.0)
-			_last_post = at
+			_next_post = at + _rng_shape.randf_range(900.0, 1150.0)
 		"flowers":
 			_add_flowers(item["mode"], at, start)
+
+
+## A kite, a bright string and the hand that holds it, above her head.
+func _add_rival(at: float, item: Dictionary) -> void:
+	var e: Element = _new_element(Element.Kind.RIVAL, at - 11.6, at + 1.5)
+	var style: int = int(item.get("style", -1))
+	if style < 0:
+		style = 0 if at < 600.0 else _rng_items.randi_range(0, 1 if at < 1000.0 else 2)
+	e.mood = style as Element.Mood
+	e.h = item.get("h", 3.7)
+	e.hand = Vector2(at, y_at(at) - e.h)
+	e.y1 = y_at(at)
+	e.kite = rival_kite(e, 0.0)
+	e.last_kite = e.kite
+
+
+## Where a rival's kite is, this long after it woke up.
+static func rival_kite(e: Element, time: float) -> Vector2:
+	const LENGTH: float = 11.4
+	if e.mood == Element.Mood.SWAY:
+		var turn: float = deg_to_rad(40.0 + 27.0 * sin(time * 2.6 + float(e.variant)))
+		return e.hand + Vector2(-cos(turn), -sin(turn)) * LENGTH
+	return e.hand + Vector2(-0.68, -0.733) * LENGTH
 
 
 func _add_flowers(mode: String, at: float, start: float) -> void:
@@ -333,15 +507,24 @@ func _add_flowers(mode: String, at: float, start: float) -> void:
 			_add_flowers_ground(at, _rng_items.randi_range(5, 9))
 		"jump":
 			_add_flowers_arc(at)
+		"fly":
+			_add_flowers_path(at + 1.0, y_at(at + 1.0), _speeds[floori(at) & MASK], _speeds[floori(at) & MASK] * slope_at(at + 1.0))
+		"bounce":
+			for e: Element in elements:
+				if e.kind == Element.Kind.AWNING and e.x0 > start and at > e.x0 - 3.0 and at < e.x1 + 3.0:
+					var x: float = (e.x0 + e.x1) * 0.5
+					_add_flowers_path(x, e.awning_y(x), _speeds[floori(x) & MASK], -_tuning.awning_bounce)
+					break
 		"over":
 			_add_flowers_arc(at - _speeds[floori(at) & MASK] * 0.42)
-		"rope", "wall":
-			var wanted: Element.Kind = Element.Kind.ROPE if mode == "rope" else Element.Kind.WALL
+		"rope", "wall", "roof":
+			var wanted: Element.Kind = Element.Kind.ROPE if mode == "rope" else Element.Kind.WALL if mode == "wall" else Element.Kind.ROOF
 			for i: int in range(elements.size() - 1, -1, -1):
 				var e: Element = elements[i]
-				if e.x0 < start:
+				if e.x0 < start - 12.0:
 					break
-				if e.kind == wanted:
+				if e.kind == wanted and e.touch == 0.0:
+					e.touch = 1.0
 					_add_flowers_along(e)
 					break
 
@@ -370,8 +553,12 @@ func _add_flowers_arc(at: float) -> void:
 	var up: Vector2 = Vector2(slope * inv, -inv).lerp(Vector2.UP, _tuning.jump_up_blend).normalized()
 	var vx: float = v * inv + up.x * _tuning.jump_velocity
 	var vy: float = v * slope * inv + up.y * _tuning.jump_velocity
+	_add_flowers_path(at, y_at(at), vx, vy)
+
+
+## Flowers along a flight that starts here with this speed.
+func _add_flowers_path(at: float, y: float, vx: float, vy: float) -> void:
 	var points: PackedVector2Array = PackedVector2Array()
-	var y: float = y_at(at)
 	var t: float = 0.14
 	while t < 2.2:
 		var px: float = at + vx * t
@@ -420,9 +607,9 @@ func _come_down(x: float, y: float, vx: float, vy: float, height: float) -> floa
 func _add_flowers_along(line: Element) -> void:
 	var points: PackedVector2Array = PackedVector2Array()
 	var x: float = line.x0 + 6.0
-	var is_rope: bool = line.kind == Element.Kind.ROPE
+	var is_rope: bool = line.kind != Element.Kind.WALL
 	while x < line.x1 - 4.0 and points.size() < 14:
-		var y: float = line.rope_y(x, _tuning.rope_sag) - 0.95 if is_rope else y_at(x) - 4.4
+		var y: float = line.line_y(x, _tuning.rope_sag) - 0.95 if is_rope else y_at(x) - 4.4
 		points.append(Vector2(x, y))
 		x += 2.8
 	_finish_flowers(points)

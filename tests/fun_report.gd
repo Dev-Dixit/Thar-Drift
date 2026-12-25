@@ -10,8 +10,10 @@ const LIMIT: float = 6000.0
 const PLAYER_EVENTS: PackedStringArray = [
 	"JUMP", "FLIP", "LAUNCH", "ROPE_ON", "WALL_ON", "AWNING", "GLIDE_ON",
 	"ROCK_BREAK", "POT", "RAVINE", "WATER_ON", "CHASE_ON",
+	"NEAR_MISS", "ROOF_ON", "BEAM", "CART", "CART_BREAK", "CRUMBLE",
+	"CUT", "SNAP", "DUEL_ON", "DUEL_CUT", "LASSO_THROW", "SHORTCUT",
 ]
-const NOT_PLAY: PackedStringArray = ["FLOWERS", "POST"]
+const NOT_PLAY: PackedStringArray = ["FLOWERS", "POST", "DUEL"]
 const BIG_AIR: float = 0.5
 
 var _passed: bool = true
