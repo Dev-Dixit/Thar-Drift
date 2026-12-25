@@ -47,7 +47,7 @@ The strips are replays of button presses in the real game (`strip_*.png` in `sho
 | Hunter, `strip_hunter` | Meet him with a flip or stay low while he dives | He comes to her, so a jump without a flip is punished | Yes: the black kite with the eyes |
 | Duel begins and first cut, `strip_duel_start` | Wait for the string to turn red and drop, then flip | A flip too early meets nothing and time runs | Yes |
 | Duel won, `strip_duel` | The last cut with little time: a pot stands right in the way | The pot under the string, or 25 seconds gone | Yes: his large tiger kite is hers now |
-| Duel lost, `strip_duel_lost` | Before this: spend the 25 seconds on safe riding or on his string | No cut in time and there is no prize. He comes back later | Yes: he flies off laughing on his own kite |
+| Duel lost, `strip_duel_lost` | Watch his string, or watch the ground | The strip shows it: she misses the pot in her way, falls, and the duel is over with the ride. If only the 25 seconds run out, she rides on without the prize | Yes: he is lifted away by his own kite with "Ha ha! Maybe next time" |
 
 ## What the strips changed
 
