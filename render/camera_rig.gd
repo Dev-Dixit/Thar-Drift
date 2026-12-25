@@ -18,6 +18,8 @@ var title: float = 0.0
 var reduced_motion: bool = false
 ## 1 while the guard is behind her: she moves towards the middle so he shows.
 var chase: float = 0.0
+## The same for a storm or falling planks at her heels.
+var pursued: float = 0.0
 var goal_width: float = 40.0
 var goal_y: float = 0.0
 ## The kite of a duel, kept in the picture. Far below when there is none.
@@ -104,6 +106,7 @@ func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	aim(terrain, rx, ry, vx)
 	width = goal_width
 	_offset = goal_y - ry
+	pursued = 0.0
 	_width_v = 0.0
 	_offset_v = 0.0
 	_kick = 0.0
@@ -111,6 +114,7 @@ func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 
 
 func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> void:
+	pursued = move_toward(pursued, 1.0 if terrain.pursued else 0.0, dt * 0.45)
 	aim(terrain, rx, ry, vx)
 	var smooth: float = _tuning.cam_smooth
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
@@ -133,7 +137,7 @@ func follow_chase(dt: float, active: bool) -> void:
 
 
 func _rider_at() -> float:
-	var at: float = lerpf(_tuning.cam_rider_x, 0.37, chase * chase * (3.0 - 2.0 * chase))
+	var at: float = lerpf(_tuning.cam_rider_x, 0.37, smoothstep(0.0, 1.0, maxf(chase, pursued)))
 	return lerpf(at, 0.34, title)
 
 

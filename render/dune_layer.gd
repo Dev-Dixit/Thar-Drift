@@ -3,7 +3,8 @@ extends Node2D
 ## One strip of distant dunes with a few silhouettes standing on it. The shape
 ## is computed on the graphics chip; shape_height() is the same formula.
 
-const COLUMNS: int = 190
+## Enough for the widest view of a storm on a very wide screen.
+const COLUMNS: int = 290
 const SPACING: float = 0.28
 const DEPTH: float = 16.0
 const CREST: float = 0.66

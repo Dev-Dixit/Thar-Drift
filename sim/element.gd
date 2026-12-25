@@ -2,12 +2,13 @@ class_name Element
 extends RefCounted
 ## One thing in the world: an obstacle, something to ride, or a line of flowers.
 
-enum Kind { ROCK, POT, RAVINE, ROPE, WALL, AWNING, WATER, FLOWERS, POST, BEAM, CART, CRUMBLE, ROOF, RIVAL, DUEL }
+enum Kind { ROCK, POT, RAVINE, ROPE, WALL, AWNING, WATER, FLOWERS, POST, BEAM, CART, CRUMBLE, ROOF, RIVAL, DUEL, CAMEL, BRIDGE, TUNNEL, MOMENT }
 enum Mood { STILL, SWAY, HUNTER }
 
 const SCORABLE_NAMES: PackedStringArray = [
 	"rock", "pot", "ravine", "rope", "wall", "awning", "water", "flowers", "post",
 	"beam", "cart", "crumble", "roof", "rival", "duel",
+	"camel", "bridge", "tunnel", "moment",
 ]
 
 var id: int = 0
@@ -45,6 +46,8 @@ var last_kite: Vector2 = Vector2.ZERO
 var hand: Vector2 = Vector2.ZERO
 var touch: float = 0.0
 var cut: bool = false
+## Which big moment it belongs to, counted from 1. 0 is the open road.
+var theme: int = 0
 
 
 ## True for things the player must react to.
@@ -81,6 +84,8 @@ func rope_y(x: float, sag: float) -> float:
 
 ## The line she rides on: a rope sags, a roof does not.
 func line_y(x: float, sag: float) -> float:
+	if kind == Kind.CAMEL:
+		return awning_y(x)
 	return rope_y(x, sag if kind == Kind.ROPE else 0.0)
 
 

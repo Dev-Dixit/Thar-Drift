@@ -3,7 +3,7 @@ extends Node2D
 ## Rival flyers on their little towers, their bright strings and kites, and
 ## the kite master of a duel. Reads the simulation only.
 
-const POOL: int = 4
+const POOL: int = 6
 ## Kites of the three kinds: still, swaying, hunter.
 const LOOKS: Array[Dictionary] = [
 	{"id": "still", "a": "#FCEBCB", "b": "#2BA09A", "c": "#D8433F", "design": "diamond"},

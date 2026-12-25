@@ -6,6 +6,8 @@ const SIZE: int = 64
 const POOL: int = 5
 const DEEP: float = 60.0
 const GAP_DEPTH: float = 15.0
+## Under a bridge there is no sand in the picture at all.
+const GORGE_DEPTH: float = 140.0
 const TRACKS: int = 6
 
 var _chunks: Array[MeshInstance2D] = []
@@ -72,6 +74,8 @@ func _build(terrain: Terrain, n: int, chunk: MeshInstance2D) -> void:
 	for i: int in SIZE:
 		var gap: bool = terrain.ravine_at(float(start + i) + 0.5) != null
 		var extra: float = GAP_DEPTH if gap else 0.0
+		if terrain.bridge_at(float(start + i) + 0.5) != null:
+			extra = GORGE_DEPTH
 		for side: int in 2:
 			var x: int = start + i + side
 			var y: float = terrain.grid_y(x) - base + extra

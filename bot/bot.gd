@@ -85,6 +85,9 @@ func _should_jump(run: RunSim, rider: RiderSim, view_right: float) -> bool:
 		if chaser.ahead and chaser.x > rider.x:
 			return chaser.x - rider.x - 1.5 < (rider.vx - chaser.speed) * 0.30
 	_think += 1
+	if rider.state == RiderSim.State.ROPE and rider.ride != null and rider.ride.kind == Element.Kind.CAMEL:
+		# On a camel: a press on the beat, though not always in time.
+		return rider.state_time > 0.03 and _rng.randf() < 0.11
 	if rider.state == RiderSim.State.ROPE:
 		return _leave_line(run, rider, view_right)
 	var danger: Element = _danger(run, rider.x, view_right)
@@ -105,6 +108,8 @@ func _should_jump(run: RunSim, rider: RiderSim, view_right: float) -> bool:
 				return true
 		if gap < rider.vx * 1.6:
 			return false
+	if run.terrain.is_deep(rider.x) and rider.x > run.terrain.tunnel_start(rider.x):
+		return false
 	if _think % 12 != 0:
 		return false
 	_imagine(run, rider, -run.tuning.jump_velocity * rider.jump_factor, view_right)
@@ -117,6 +122,9 @@ func _should_jump(run: RunSim, rider: RiderSim, view_right: float) -> bool:
 	# A rival's string: jump when it can be met in the middle of a flip.
 	if _string < FAR:
 		return _string > 0.32 and _string < flip - 0.05 and _land > flip + 0.2
+	# The storm is behind her: any trick that fits is worth it now.
+	if run.moment.kind == MomentSim.STORM and _idle > 0.35 and _land > flip + 0.14:
+		return _rng.randf() < daring
 	# On a crest with room below: jump for a trick, or to reach something fun.
 	if _far_side != null and _idle > 0.8:
 		return _rng.randf() < 0.5
@@ -183,6 +191,11 @@ func _imagine(run: RunSim, rider: RiderSim, extra_vy: float, view_right: float) 
 						_blocked = true
 				Element.Kind.ROPE, Element.Kind.ROOF:
 					if falling and _far_side == null and e != rider.ride and px < e.x1 - 2.0 and absf(py - e.line_y(px, 0.7)) < 0.9:
+						_far_side = e
+				Element.Kind.CAMEL:
+					# It walks on while she is in the air.
+					var there: float = px - (run.tuning.camel_speed * t if e.clock >= 0.0 else 0.0)
+					if falling and _far_side == null and there > e.x0 and there < e.x1 and absf(py - e.awning_y(there)) < 0.9:
 						_far_side = e
 				Element.Kind.AWNING:
 					if falling and _far_side == null and px < e.x1 and absf(py - e.awning_y(px)) < 0.9:

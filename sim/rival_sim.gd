@@ -5,6 +5,8 @@ extends RefCounted
 
 const HUNT_TIME: float = 3.0
 const HUNT_FROM: float = 46.0
+## From here his call can be heard. Each kind of rival has its own.
+const CALL_FROM: float = 40.0
 const HUNT_SPEED: float = 15.0
 ## How long she may touch the string before it is decided.
 const GRACE: float = 0.11
@@ -17,6 +19,8 @@ var _terrain: Terrain
 var _events: SimEvents
 var _tricks: Tricks
 var _stats: RunStats
+## Strings cut since she last stood on something.
+var _air_cuts: int = 0
 
 
 func _init(tuning: Tuning, terrain: Terrain, events: SimEvents, tricks: Tricks, stats: RunStats) -> void:
@@ -28,6 +32,8 @@ func _init(tuning: Tuning, terrain: Terrain, events: SimEvents, tricks: Tricks, 
 
 
 func step(dt: float, rider: RiderSim) -> void:
+	if not rider.is_flying():
+		_air_cuts = 0
 	for e: Element in _terrain.elements:
 		if e.x0 > rider.x + 90.0:
 			break
@@ -49,6 +55,9 @@ func _move(dt: float, e: Element, rider: RiderSim) -> void:
 	var goal: Vector2 = Terrain.rival_kite(e, e.clock)
 	if e.mood != Element.Mood.HUNTER:
 		e.kite = goal
+		if e.bounce_age > 90.0 and e.hand.x - rider.x < CALL_FROM:
+			e.bounce_age = 0.0
+			_events.add(SimEvents.Type.CALL, float(e.mood))
 		return
 	var gap: float = e.hand.x - rider.x
 	if e.bounce_age > 90.0:
@@ -73,7 +82,12 @@ func _meet(dt: float, e: Element, rider: RiderSim) -> void:
 		e.cut = true
 		e.touch = 0.0
 		reward(_tricks, _stats)
-		_events.add(SimEvents.Type.CUT)
+		_air_cuts += 1
+		_stats.cuts_in_jump = maxi(_stats.cuts_in_jump, _air_cuts)
+		if e.theme == MomentSim.FESTIVAL + 1:
+			# At the festival the loose kite pulls her up, on to the next string.
+			rider.lift(_tuning.festival_lift)
+		_events.add(SimEvents.Type.CUT, float(_air_cuts))
 	elif near or e.touch > 0.0:
 		e.touch += dt
 		if e.touch >= GRACE:

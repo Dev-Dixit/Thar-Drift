@@ -3,9 +3,9 @@ extends RefCounted
 ## The kite as combo meter: every trick ties a ribbon to its tail. Landing
 ## cleanly banks the points; the ribbons then fade one by one.
 
-enum Trick { FLIP, DOUBLE, TRIPLE, ROPE, WALL, AWNING, RAVINE, POT, ROCK, GLIDE, PERFECT, ROOF, CART, CRUMBLE, NEAR, CUT }
+enum Trick { FLIP, DOUBLE, TRIPLE, ROPE, WALL, AWNING, RAVINE, POT, ROCK, GLIDE, PERFECT, ROOF, CART, CRUMBLE, NEAR, CUT, CAMEL }
 
-const POINTS: PackedInt32Array = [100, 220, 500, 60, 80, 60, 90, 60, 40, 60, 60, 70, 80, 70, 50, 300]
+const POINTS: PackedInt32Array = [100, 220, 500, 60, 80, 60, 90, 60, 40, 60, 60, 70, 80, 70, 50, 300, 50]
 const MAX_RIBBONS: int = 8
 
 var ribbons: int = 0
@@ -17,6 +17,10 @@ var last_trick: int = -1
 ## Kite charge from 0 to 1. At 1 it can carry Mira.
 var charge: float = 0.0
 var fade_timer: float = 0.0
+## How often a chain was banked, and whether the last time was perfect.
+var banks: int = 0
+var added: int = 0
+var last_perfect: bool = false
 var _tuning: Tuning
 var _events: SimEvents
 var _stats: RunStats
@@ -30,6 +34,7 @@ func _init(tuning: Tuning, events: SimEvents, stats: RunStats) -> void:
 
 func add(trick: Trick, extra: float = 0.0) -> void:
 	ribbons += 1
+	added += 1
 	last_trick = trick
 	pending += POINTS[trick] + int(extra)
 	chain_mask |= 1 << trick
@@ -73,6 +78,8 @@ func add_charge(amount: float) -> void:
 
 
 func bank(perfect: bool) -> void:
+	banks += 1
+	last_perfect = perfect
 	if perfect:
 		pending += POINTS[Trick.PERFECT]
 	var gained: int = at_stake()
@@ -113,7 +120,7 @@ static func describe(mask: int) -> String:
 	const NAMES: PackedStringArray = [
 		"Flip", "Double flip", "Triple flip", "Rope", "Wall", "Awning",
 		"Ravine", "Pot", "Rock", "Glide", "Perfect",
-		"Rooftop", "Hay cart", "Crumbling ground", "Close call", "Kite cut",
+		"Rooftop", "Hay cart", "Crumbling ground", "Close call", "Kite cut", "Camel",
 	]
 	var parts: PackedStringArray = PackedStringArray()
 	for i: int in range(NAMES.size() - 1, -1, -1):

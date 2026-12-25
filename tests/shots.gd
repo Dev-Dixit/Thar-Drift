@@ -237,6 +237,12 @@ func _moments() -> void:
 	await _moment("strip_crumble", ["go_lip", "crumble_shelf"], SimEvents.Type.CRUMBLE_CRACK, 0.35, 0.2, 1, 1, "none")
 	await _moment("strip_lasso", ["go_lip"], SimEvents.Type.LASSO_MISS, 1.35, 0.22, 0, 2, "bot", 0)
 	await _moment("strip_shortcut", ["go_lip"], SimEvents.Type.SHORTCUT_PASSED, 1.7, 0.28, 0, 1, "bot", 1)
+	await _big("strip_rooftops", MomentSim.ROOFTOPS, 1, 1)
+	await _big("strip_storm", MomentSim.STORM, 0, 2)
+	await _big("strip_festival", MomentSim.FESTIVAL, 0, 1)
+	await _big("strip_caravan", MomentSim.CARAVAN, 0, 2)
+	await _big("strip_bridge", MomentSim.BRIDGE, 1, 1)
+	await _big("strip_well", MomentSim.WELL, 2, 0)
 	await _moment("strip_second", ["go_lip"], SimEvents.Type.SECOND_RIDER, 0.9, 0.35, 2, 1, "slow", 2)
 
 
@@ -269,6 +275,76 @@ func _moment(name: String, plan: Array, event: SimEvents.Type, lead: float, gap:
 				_replay(inputs))
 		return
 	print("SHOTS WARNING: moment not found for " + name)
+
+
+## One big moment from its beginning to its end, eight frames.
+func _big(name: String, kind: int, region: int, time: int) -> void:
+	if not _mine(name):
+		return
+	await _title(time)
+	game.profile.knows_jump = true
+	game.profile.knows_flip = true
+	game.profile.knows_string = true
+	game._held_region = region
+	game._held_weather = 0
+	game.ui.title.close()
+	for s: int in range(1, 60):
+		var inputs: PackedByteArray = PackedByteArray()
+		_stage_big(s, kind)
+		var run: RunSim = Copies.copy_run(game.run)
+		var scout: Bot = Bot.new(s, 0.8)
+		var from: int = -1
+		var to: int = -1
+		for i: int in 120 * 60:
+			scout.step(run, run.rider.x + maxf(run.rider.vx * CameraRig.SEE_AHEAD, 23.0))
+			inputs.append(int(scout.pressed) | (int(scout.released) << 1) | (int(scout.held) << 2))
+			run.step(scout.pressed, scout.released, scout.held)
+			run.events.clear()
+			if run.rider.state == RiderSim.State.CRASH:
+				break
+			if from < 0 and run.moment.kind == kind:
+				from = i
+			if run.stats.moments > 0:
+				to = i
+				break
+		if to < 0 or not _best(run, kind):
+			continue
+		_stage_big(s, kind)
+		for i: int in 40:
+			game.view.update(1.0 / 60.0, 1.0)
+		while _steps() < from + 230:
+			_replay(inputs)
+		var gap: int = (to + 60 - from - 230) >> 3
+		await _strip(name, func() -> void:
+			for i: int in gap:
+				_replay(inputs))
+		return
+	print("SHOTS WARNING: moment not found for " + name)
+
+
+## A ride that shows what the moment is about.
+func _best(run: RunSim, kind: int) -> bool:
+	match kind:
+		MomentSim.ROOFTOPS:
+			return run.stats.roof_row >= 3
+		MomentSim.FESTIVAL:
+			return run.stats.cuts_in_jump >= 2
+		MomentSim.CARAVAN:
+			return run.stats.camel_row >= 3
+	return true
+
+
+func _stage_big(s: int, kind: int) -> void:
+	game.next_seed = s
+	game.next_plan = PackedStringArray(["go_lip"])
+	game._new_run(false)
+	game.mode = Game.Mode.RUN
+	game.ui.hud.open()
+	game.run.terrain.wanted_moments = PackedInt32Array([kind])
+	game.run.terrain.begin_moment_soon()
+	game.run.rider.place(100.0, 20.0)
+	game.run.terrain.ensure(100.0 + RunSim.GENERATE_AHEAD, 100.0)
+	game.view.show_run(game.run, 0.0)
 
 
 func _stage(s: int, special: int) -> void:

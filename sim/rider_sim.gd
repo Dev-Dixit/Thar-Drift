@@ -4,13 +4,15 @@ extends RefCounted
 ## Angles are radians, clockwise on screen, so a backflip is negative.
 
 enum State { SIT, PUSH, GROUND, AIR, ROPE, WALL, GLIDE, CRASH }
-enum Fall { NONE, LANDING, ROCK, POT, RAVINE, CAUGHT, BEAM, CART }
+enum Fall { NONE, LANDING, ROCK, POT, RAVINE, CAUGHT, BEAM, CART, STORM }
 
 const PUSH_TIME: float = 1.15
 const HOLD_TO_FLIP_AFTER_JUMP: float = 0.17
 const BODY: float = 0.9
 const NEAR_WAIT: float = 6.0
 const RIBBON_PRICE: int = 2
+## From her board to the top of her head.
+const TALL: float = 1.85
 
 var state: State = State.SIT
 var x: float = 0.0
@@ -45,6 +47,8 @@ var jump_factor: float = 1.0
 var glide_factor: float = 1.0
 var flower_factor: float = 1.0
 var calm: bool = false
+## Above 1 in crowded places, where there is more to see and to hit.
+var drag_factor: float = 1.0
 
 var _tuning: Tuning
 var _terrain: Terrain
@@ -62,6 +66,9 @@ var _last_flower: float = -100.0
 var _flower_row: int = 0
 var _from_y: float = 0.0
 var _carry_time: float = 0.0
+## The camel she stands on or has just left, and camels in a row.
+var _camel: Element = null
+var camel_row: int = 0
 
 
 func _init(tuning: Tuning, terrain: Terrain, events: SimEvents, tricks: Tricks, stats: RunStats) -> void:
@@ -170,7 +177,7 @@ func _update_velocity_from_ground() -> void:
 func _drag() -> float:
 	var s: float = Terrain.JOIN_SLOPE / sqrt(1.0 + Terrain.JOIN_SLOPE * Terrain.JOIN_SLOPE)
 	var cruise: float = _tuning.speed_cruise * speed_factor
-	return _tuning.gravity * _tuning.slope_pull * s / (cruise * cruise)
+	return drag_factor * _tuning.gravity * _tuning.slope_pull * s / (cruise * cruise)
 
 
 ## Shared by sand, water and rope: gravity along the slope against drag.
@@ -259,6 +266,7 @@ func _jump() -> void:
 	var power: float = _tuning.jump_velocity * jump_factor
 	vx = speed * inv + up.x * power
 	vy = speed * s * inv + up.y * power
+	_aim(x, vx * 0.76, vx * 1.24)
 	_after_jump()
 
 
@@ -300,7 +308,10 @@ func _step_air(dt: float, pressed: bool, released: bool) -> void:
 	if pressed:
 		if _may_coyote and _since_ground <= _tuning.coyote_time + 0.0001:
 			speed = sqrt(vx * vx + vy * vy)
-			_jump()
+			if _camel != null:
+				_hop()
+			else:
+				_jump()
 			return
 		# A tap just before touching down is meant as a jump, not a flip.
 		_press_flips = not _will_land_within(_tuning.jump_buffer + 0.05)
@@ -310,6 +321,7 @@ func _step_air(dt: float, pressed: bool, released: bool) -> void:
 	vy += _tuning.gravity * dt
 	_turn(dt)
 	_move_air(dt)
+	_check_ceiling()
 	if state == State.AIR:
 		_check_surfaces()
 	if state == State.AIR:
@@ -363,7 +375,7 @@ func _check_surfaces() -> void:
 			break
 		if e.x1 < x:
 			continue
-		if (e.kind == Element.Kind.ROPE or e.kind == Element.Kind.ROOF) and vy > 0.0 and x < e.x1 - 1.0:
+		if (e.kind == Element.Kind.ROPE or e.kind == Element.Kind.ROOF or e.kind == Element.Kind.CAMEL) and vy > 0.0 and x < e.x1 - (1.0 if e.kind != Element.Kind.CAMEL else 0.2):
 			var line: float = e.line_y(x, _tuning.rope_sag)
 			if y >= line and _from_y <= e.line_y(maxf(prev_x, e.x0), _tuning.rope_sag) + 0.05:
 				var tilt: float = absf(angle_difference(angle, atan2(vy, vx)))
@@ -380,6 +392,23 @@ func _check_surfaces() -> void:
 			if y > ground - e.h + 1.8 and y < ground - 1.3 and air_time > 0.12:
 				_catch_wall(e)
 				return
+
+
+## Under the ground a high jump ends at the ceiling and costs the ribbons.
+func _check_ceiling() -> void:
+	for e: Element in _terrain.elements:
+		if e.x0 > x:
+			return
+		if e.kind != Element.Kind.TUNNEL or x > e.x1:
+			continue
+		var top: float = _terrain.y_at(x) - e.h + TALL
+		if y < top:
+			y = minf(top, y + 0.16)
+			if vy < -0.5:
+				_tricks.end_chain()
+				tug(0.94)
+				_events.add(SimEvents.Type.BONK)
+			vy = maxf(vy, 1.0)
 
 
 func _check_ground() -> void:
@@ -404,6 +433,8 @@ func _check_far_side(gap: Element, ground: float) -> void:
 
 
 func _land() -> void:
+	_camel = null
+	camel_row = 0
 	var s: float = _terrain.slope_at(x)
 	var inv: float = 1.0 / sqrt(1.0 + s * s)
 	var goal: float = atan(s)
@@ -464,6 +495,9 @@ func _catch_rope(e: Element) -> void:
 	speed = clampf(maxf(sqrt(vx * vx + vy * vy) * 0.96, vx), 0.0, _tuning.speed_max)
 	spin = 0.0
 	_set_state(State.ROPE)
+	if e.kind == Element.Kind.CAMEL:
+		_ride_camel(e)
+		return
 	var is_rope: bool = e.kind == Element.Kind.ROPE
 	if not e.used:
 		e.used = true
@@ -475,8 +509,59 @@ func _catch_rope(e: Element) -> void:
 	_events.add(SimEvents.Type.ROPE_ON if is_rope else SimEvents.Type.ROOF_ON, vy)
 
 
+## Every back in a row is worth more and rings the next note of the tune.
+func _ride_camel(e: Element) -> void:
+	_camel = e
+	e.bounce_age = 0.0
+	if not e.used:
+		e.used = true
+		camel_row += 1
+		_stats.camels += 1
+		_stats.camel_row = maxi(_stats.camel_row, camel_row)
+		if camel_row % 3 == 1:
+			_tricks.add(Tricks.Trick.CAMEL)
+		else:
+			_tricks.add_bonus(Tricks.Trick.CAMEL)
+		_tricks.add_points(20.0 * float(camel_row))
+	_events.add(SimEvents.Type.CAMEL, float(camel_row))
+
+
+## From one back to the next. A press in time always carries her there: what
+## counts is the beat, not the distance.
+func _hop() -> void:
+	vx = speed
+	vy = -_tuning.camel_hop
+	_aim(_camel.x1, 0.0, 34.0)
+	_after_jump()
+
+
+## Bends a jump a little so that it comes down on the next back after from, if
+## the speed that needs is within the limits.
+func _aim(from: float, low: float, high: float) -> void:
+	for e: Element in _terrain.elements:
+		if e.kind != Element.Kind.CAMEL or e.x0 <= from:
+			continue
+		var time: float = 1.0
+		for i: int in 3:
+			var drop: float = e.y0 + _terrain.slope_at(e.x0) * _tuning.camel_speed * time - y
+			var root: float = vy * vy + 2.0 * _tuning.gravity * drop
+			if root < 1.0:
+				return
+			time = (-vy + sqrt(root)) / _tuning.gravity
+		var want: float = ((e.x0 + e.x1) * 0.5 + _tuning.camel_speed * time - x) / time
+		if want >= low and want <= high:
+			vx = want
+			return
+		if want > high:
+			return
+
+
 func _step_rope(dt: float) -> void:
 	var e: Element = ride
+	if e.kind == Element.Kind.CAMEL and _wants_jump():
+		_leave_ride(SimEvents.Type.ROPE_OFF)
+		_hop()
+		return
 	if _wants_jump():
 		_leave_ride(SimEvents.Type.ROPE_OFF)
 		var power: float = _tuning.jump_velocity * jump_factor
@@ -493,7 +578,7 @@ func _step_rope(dt: float) -> void:
 	x += speed * inv * dt
 	if is_rope:
 		_stats.rope_metres += speed * dt
-	else:
+	elif e.kind == Element.Kind.ROOF:
 		_stats.roof_metres += speed * dt
 	_tricks.add_points(_carry(dt))
 	if x >= e.x1:
@@ -520,6 +605,8 @@ func _carry(dt: float) -> float:
 
 
 func _leave_ride(event: SimEvents.Type) -> void:
+	if ride != null and ride.kind != Element.Kind.CAMEL:
+		_camel = null
 	if ride != null:
 		ride.load_amount = 0.0
 	_events.add(event)
@@ -587,6 +674,9 @@ func _start_glide() -> void:
 func _step_glide(dt: float, pressed: bool) -> void:
 	air_time += dt
 	glide_left -= dt
+	if _terrain.is_deep(x):
+		# There is no wind to carry a kite at the bottom of a well.
+		glide_left = 0.0
 	_stats.glide_seconds += dt
 	_tricks.step(dt, true, 1)
 	_tricks.charge = clampf(glide_left / (_tuning.glide_time * glide_factor), 0.0, 0.99)
@@ -782,6 +872,7 @@ func tug(keep: float) -> void:
 
 func crash(reason: Fall) -> void:
 	fall = reason
+	camel_row = 0
 	if ride != null:
 		_leave_ride(SimEvents.Type.ROPE_OFF)
 	_tricks.end_chain()
@@ -824,6 +915,12 @@ func _step_crash(dt: float) -> void:
 			vx = 0.0
 
 
+## A gust from below, in the middle of a flight.
+func lift(power: float) -> void:
+	vy = minf(vy, -power)
+	air_time = minf(air_time, 0.4)
+
+
 ## Second chance and calm mode: the kite lifts her back onto the sand.
 func recover() -> void:
 	var gap: bool = fall == Fall.RAVINE
@@ -835,6 +932,10 @@ func recover() -> void:
 		_set_state(State.GLIDE)
 		var e: Element = _terrain.ravine_at(x)
 		var edge: float = e.x1 if e != null else x
+		if e != null and e.kind == Element.Kind.BRIDGE:
+			# The planks here hang on for one more moment.
+			e.load_x = x - 24.0
+			edge = x
 		vx = clampf((edge - x) * 0.9 + 10.0, 10.0, 17.0)
 		vy = -20.0
 		y = minf(y, _terrain.y_at(x) + 3.0)

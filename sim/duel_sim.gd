@@ -183,6 +183,12 @@ func _meet(dt: float, rider: RiderSim) -> void:
 			_rest()
 
 
+## Something bigger begins: he rides off with his kite.
+func leave() -> void:
+	if is_active():
+		_leave(State.LOST, SimEvents.Type.DUEL_LOST)
+
+
 func _leave(next: State, event: SimEvents.Type) -> void:
 	state = next
 	time = 0.0

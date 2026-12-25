@@ -12,8 +12,9 @@ const PLAYER_EVENTS: PackedStringArray = [
 	"ROCK_BREAK", "POT", "RAVINE", "WATER_ON", "CHASE_ON",
 	"NEAR_MISS", "ROOF_ON", "BEAM", "CART", "CART_BREAK", "CRUMBLE",
 	"CUT", "SNAP", "DUEL_ON", "DUEL_CUT", "LASSO_THROW", "SHORTCUT",
+	"MOMENT_ON", "CAMEL", "STORM_BACK", "BONK",
 ]
-const NOT_PLAY: PackedStringArray = ["FLOWERS", "POST", "DUEL"]
+const NOT_PLAY: PackedStringArray = ["FLOWERS", "POST", "DUEL", "MOMENT"]
 const BIG_AIR: float = 0.5
 
 var _passed: bool = true

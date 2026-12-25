@@ -71,7 +71,12 @@ func _fill(terrain: Terrain, node: MeshInstance2D, n: int) -> void:
 
 func _is_free(terrain: Terrain, x: float, wide: float) -> bool:
 	for e: Element in terrain.elements:
-		if e.kind == Element.Kind.FLOWERS or e.kind == Element.Kind.WATER or e.kind == Element.Kind.DUEL:
+		if e.kind == Element.Kind.FLOWERS or e.kind == Element.Kind.WATER or e.kind == Element.Kind.DUEL or e.kind == Element.Kind.CAMEL:
+			continue
+		if e.kind == Element.Kind.MOMENT:
+			# These places bring their own things, only the storm crosses open sand.
+			if e.variant != MomentSim.STORM and x > e.x0 - wide - 2.0 and x < e.x1 + wide + 2.0:
+				return false
 			continue
 		var space: float = wide + (13.0 if e.kind == Element.Kind.RAVINE else 1.5)
 		if x > e.x0 - space and x < e.x1 + wide + 1.5:

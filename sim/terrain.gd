@@ -20,6 +20,7 @@ const PIECES_PATH: String = "res://content/pieces.json"
 
 static var _piece_cache: Array = []
 static var _openings: Array = []
+static var _moments: Array = []
 
 var seed_value: int = 0
 var elements: Array[Element] = []
@@ -49,6 +50,17 @@ var _wave_length: float = 560.0
 var _last_route: float = 0.0
 var _next_duel: float = 0.0
 var _duel_end: float = -1.0
+var _duel_due: float = 1990.0
+## Something is right behind her, so the camera shows more of what is there.
+var pursued: bool = false
+var _moment_pieces: Array = []
+var _next_moment: float = 0.0
+var _moment: Element = null
+var _moment_count: int = 0
+var _moment_bag: PackedInt32Array = PackedInt32Array()
+var _last_moment: int = -1
+## The next big moments by number, for tests and pictures.
+var wanted_moments: PackedInt32Array = PackedInt32Array()
 var _by_name: Dictionary = {}
 var _last_was_first: bool = false
 var _est_speed: float = 17.0
@@ -74,13 +86,15 @@ func _init(seed_in: int, tuning: Tuning, only: int = -1, plan: PackedStringArray
 		var data: Dictionary = Content.read(PIECES_PATH)
 		_piece_cache = data["pieces"]
 		_openings = data["openings"]
+		_moments = data["moments"]
 	for piece: Dictionary in _piece_cache:
 		_by_name[piece["name"]] = piece
 	_plan = plan.duplicate()
 	if plan.is_empty():
 		_plan = PackedStringArray(_openings[_rng_shape.randi_range(0, _openings.size() - 1)])
 	_next_post = _rng_shape.randf_range(880.0, 1040.0)
-	_next_duel = _rng_shape.randf_range(1450.0, 1750.0)
+	_next_moment = _rng_shape.randf_range(590.0, 640.0)
+	_next_duel = 1.0e9
 	_wave_length = _rng_shape.randf_range(520.0, 640.0)
 	if only_region >= 0:
 		_region_kinds[0] = only_region
@@ -150,12 +164,61 @@ func ravine_at(x: float) -> Element:
 	for e: Element in elements:
 		if e.x0 > x:
 			break
+		if e.kind == Element.Kind.BRIDGE and x < e.load_x and x < e.x1:
+			return e
 		if x < e.x1 and e.is_gap():
 			return e
 	return null
 
 
+## The bridge that carries the path at x, or null.
+func bridge_at(x: float) -> Element:
+	for e: Element in elements:
+		if e.x0 > x:
+			break
+		if e.kind == Element.Kind.BRIDGE and x < e.x1:
+			return e
+	return null
+
+
+## The big moment that x belongs to, or -1.
+func moment_at(x: float) -> int:
+	for e: Element in elements:
+		if e.x0 > x:
+			break
+		if e.kind == Element.Kind.MOMENT and x < e.x1:
+			return e.variant
+	return -1
+
+
+## True in a tunnel and shortly before it, where the walls are high.
+func is_deep(x: float) -> bool:
+	for e: Element in elements:
+		if e.x0 > x + 45.0:
+			break
+		if e.kind == Element.Kind.TUNNEL and x < e.x1:
+			return true
+	return false
+
+
+## Where the tunnel at x begins, or the next one.
+func tunnel_start(x: float) -> float:
+	for e: Element in elements:
+		if e.kind == Element.Kind.TUNNEL and x < e.x1:
+			return e.x0
+	return 1.0e9
+
+
 # ------------------------------------------------------------- generation
+
+## Tests and pictures that want a duel or a chase for themselves.
+func postpone_moments() -> void:
+	_next_moment = 1.0e9
+
+
+func begin_moment_soon() -> void:
+	_next_moment = float(generated_to)
+
 
 ## Makes sure the ground exists up to x and drops what is far behind.
 func ensure(x: float, behind: float) -> void:
@@ -190,12 +253,18 @@ func make_calm(from: float) -> void:
 			elements.remove_at(i)
 
 
-## Moves what moves by itself: hay carts roll once she comes near.
+## Moves what moves by itself: camels walk, hay carts roll once she is near.
 func step(dt: float, rider_x: float) -> void:
-	for i: int in elements.size():
+	# Backwards, so nothing is moved twice when two of them change places.
+	for i: int in range(elements.size() - 1, -1, -1):
 		var e: Element = elements[i]
+		if e.kind == Element.Kind.CAMEL and e.clock >= 0.0:
+			e.clock += dt
+			_move(i, _tuning.camel_speed * dt)
+			_stand(e)
+			continue
 		if e.x0 > rider_x + 80.0:
-			break
+			continue
 		if e.kind != Element.Kind.CART or e.broken or e.used:
 			continue
 		if e.clock < 0.0 and e.x0 - rider_x < 62.0:
@@ -204,14 +273,29 @@ func step(dt: float, rider_x: float) -> void:
 			continue
 		e.clock += dt
 		var roll: float = _tuning.cart_speed * smoothstep(0.0, 0.6, e.clock) * (1.0 - smoothstep(4.0, 5.0, e.clock)) * dt
-		e.x0 += roll
-		e.x1 += roll
-		var k: int = i
-		while k + 1 < elements.size() and elements[k + 1].x0 < elements[k].x0:
-			var other: Element = elements[k + 1]
-			elements[k + 1] = elements[k]
-			elements[k] = other
-			k += 1
+		_move(i, roll)
+
+
+## Moves one thing to the right and keeps the list in order.
+func _move(i: int, by: float) -> void:
+	elements[i].x0 += by
+	elements[i].x1 += by
+	var k: int = i
+	while k + 1 < elements.size() and elements[k + 1].x0 < elements[k].x0:
+		var other: Element = elements[k + 1]
+		elements[k + 1] = elements[k]
+		elements[k] = other
+		k += 1
+
+
+## A camel's back follows the sand under its feet.
+func _stand(e: Element) -> void:
+	var middle: float = (e.x0 + e.x1) * 0.5
+	if middle + 4.0 > float(generated_to):
+		return
+	var tilt: float = clampf(y_at(middle + 1.2) - y_at(middle - 1.2), -0.6, 0.6)
+	e.y0 = y_at(middle) - e.h - tilt * 0.5
+	e.y1 = e.y0 + tilt
 
 
 func _add_piece() -> void:
@@ -232,9 +316,12 @@ func _add_piece() -> void:
 	var region: int = _region_kinds[_region_kinds.size() - 1]
 	var planned: bool = not _plan.is_empty()
 	var piece: Dictionary = _choose_piece(start, region)
+	planned = planned or _moment != null
 	_last_piece = piece["name"]
 	var stretch: float = _rng_shape.randf_range(STRETCH_LOW, 1.0 if planned else STRETCH_HIGH)
 	var length: int = roundi(float(piece["length"]) * stretch)
+	if _moment != null:
+		length = int(piece["length"])
 	stretch = float(length) / float(piece["length"])
 	var swell: float = _rng_shape.randf_range(0.86, 1.0 + 0.14 * difficulty(start))
 	if piece.has("lips"):
@@ -254,7 +341,7 @@ func _add_piece() -> void:
 	if piece.has("lips"):
 		for lip: Array in piece["lips"]:
 			lips.append(Vector2(start + float(lip[0]) * stretch - 1.0, start + float(lip[1]) * stretch + 1.0))
-	if piece.has("route"):
+	if piece.has("route") and (_moment == null or routes.is_empty() or start + float(piece["route"][0]) >= routes[routes.size() - 1].y):
 		routes.append(Vector2(start + float(piece["route"][0]) * stretch, start + float(piece["route"][1]) * stretch))
 		_last_route = routes[routes.size() - 1].x
 	for item: Dictionary in piece["items"]:
@@ -275,16 +362,31 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 		return _by_name[name]
 	if calm:
 		return _pick(start, region, "calm", 0.0)
+	if _moment != null and _moment_pieces.is_empty():
+		_end_moment(start)
+	if _moment != null:
+		return _moment_piece()
 	var phase: float = (start - _wave_start) / _wave_length
-	if start > _next_duel:
-		_next_duel = start + _rng_shape.randf_range(1500.0, 1800.0)
+	if start >= _next_duel:
+		_next_duel = 1.0e9
 		_duel_end = start + 560.0
+		_duel_due = start + 1990.0
+		_next_moment = start + 580.0
 		var e: Element = _new_element(Element.Kind.DUEL, start + 4.0, start + 560.0)
 		e.variant = _rng_items.randi_range(0, 2)
-	var room: float = ROUTE_EVERY - (start - _last_route)
+	var route_room: float = ROUTE_EVERY - (start - _last_route)
+	# What comes next must end about where the next big moment begins.
+	var space: float = _next_moment + 90.0 - start
+	var room: float = minf(route_room, space)
 	if start < _duel_end:
 		var found: Dictionary = _pick(start, region, "duel", 2.0, room)
-		return found if not found.is_empty() else _pick(start, region, "route", 2.0)
+		if not found.is_empty():
+			return found
+	if space < 125.0 or (route_room < 125.0 and space < 270.0):
+		_begin_moment(start)
+		return _moment_piece()
+	if start < _duel_end:
+		return _pick(start, region, "route", 2.0)
 	if phase >= 0.84:
 		var rest: Dictionary = _pick(start, region, "rest", 0.0, room)
 		if not rest.is_empty():
@@ -292,11 +394,70 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 			_wave_length = _rng_shape.randf_range(480.0, 620.0)
 			return rest
 	var ready: float = 0.55 + 0.45 * clampf(start / 1800.0, 0.0, 1.0) + 0.4 * clampf((start - 1800.0) / 2000.0, 0.0, 1.0)
-	if start > _next_post and room > 160.0:
+	if start > _next_post and room > 160.0 and space > 260.0:
 		return _by_name["guard_post"]
 	var heat: float = lerpf(1.0, 3.0, smoothstep(0.1, 0.75, phase)) * ready
 	var next: Dictionary = _pick(start, region, "", heat, room)
+	if next.is_empty() and space < 270.0:
+		_begin_moment(start)
+		return _moment_piece()
 	return next if not next.is_empty() else _pick(start, region, "route", heat)
+
+
+## All six come up in a new order before one is seen again. The first one of a
+## run is never the storm or the bridge: those want a warm rider.
+func _next_kind() -> int:
+	if not wanted_moments.is_empty():
+		return wanted_moments[0]
+	if _moment_bag.is_empty():
+		for i: int in MomentSim.COUNT:
+			_moment_bag.insert(_rng_shape.randi_range(0, i), i)
+		for i: int in MomentSim.COUNT:
+			var first: int = _moment_bag[0]
+			if first != _last_moment and (_last_moment >= 0 or (first != MomentSim.STORM and first != MomentSim.BRIDGE)):
+				break
+			_moment_bag.remove_at(0)
+			_moment_bag.append(first)
+	return _moment_bag[0]
+
+
+func _begin_moment(start: float) -> void:
+	var kind: int = _next_kind()
+	if wanted_moments.is_empty():
+		_moment_bag.remove_at(0)
+	else:
+		wanted_moments.remove_at(0)
+	_last_moment = kind
+	_moment_count += 1
+	_moment = _new_element(Element.Kind.MOMENT, start, 1.0e9)
+	_moment.variant = kind
+	_moment_pieces = (_moments[kind] as Array).duplicate()
+
+
+func _end_moment(start: float) -> void:
+	_moment.x1 = start
+	# Every second one is followed by a duel, the others by open country that
+	# is just long enough for the next duel to come in time.
+	if _moment_count % 2 == 0:
+		_next_duel = start
+	else:
+		var length: float = 0.0
+		for names: Array in _moments[_next_kind()]:
+			length += float(_by_name[names[0]]["length"])
+		_next_moment = clampf(_duel_due - length - 45.0, start + 210.0, start + 320.0)
+	# The road picks up again where the wave was, not from the bottom.
+	_wave_length = _rng_shape.randf_range(480.0, 620.0)
+	_wave_start = start - 0.35 * _wave_length
+	_moment = null
+
+
+func _moment_piece() -> Dictionary:
+	var names: Array = _moment_pieces[0]
+	_moment_pieces.remove_at(0)
+	var pick: int = _rng_shape.randi_range(0, names.size() - 1)
+	if names[pick] == _last_piece:
+		pick = (pick + 1) % names.size()
+	return _by_name[names[pick]]
 
 
 ## Picks by weight among the pieces of a group. Empty if nothing fits before
@@ -381,6 +542,7 @@ func _new_element(kind: Element.Kind, x0: float, x1: float) -> Element:
 	e.y0 = y_at(x0)
 	e.y1 = y_at(x1)
 	e.variant = _rng_items.randi_range(0, 3)
+	e.theme = _moment.variant + 1 if _moment != null else 0
 	elements.append(e)
 	return e
 
@@ -458,6 +620,22 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 					_hazard_end = e.x1
 		"rival":
 			_add_rival(at, item)
+		"camels":
+			# The whole line at once: they walk before their ground is known.
+			for i: int in int(item["count"]):
+				var x: float = at + float(i) * float(item["gap"])
+				var e: Element = _new_element(Element.Kind.CAMEL, x - 1.5, x + 1.5)
+				e.h = 2.15
+				e.variant = i
+				_stand(e)
+		"bridge":
+			_new_element(Element.Kind.BRIDGE, roundf(at), roundf(start + float(item["to"]) * stretch)).load_x = roundf(at)
+		"bridge_end":
+			for e: Element in elements:
+				if e.kind == Element.Kind.BRIDGE and e.x1 > start:
+					e.x1 = roundf(at)
+		"tunnel":
+			_new_element(Element.Kind.TUNNEL, at, start + float(item["to"]) * stretch).h = item["h"]
 		"wall":
 			var e: Element = _new_element(Element.Kind.WALL, at, start + float(item["to"]) * stretch)
 			e.h = item["h"]

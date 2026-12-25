@@ -18,6 +18,9 @@ func _initialize() -> void:
 	_guards()
 	_strings()
 	_duels()
+	_moment_rhythm()
+	_moment_rides()
+	_moment_rules()
 	_calm()
 	report("moments", _bad.is_empty(), "%d rules hold%s" % [_count - _bad.size(), "" if _bad.is_empty() else ", broken: " + "; ".join(_bad)])
 	done()
@@ -310,6 +313,7 @@ func _duels() -> void:
 	var worst_left: float = 99.0
 	for s: int in 30:
 		var run: RunSim = RunSim.new(s, tuning)
+		run.terrain.postpone_moments()
 		run.rider.place(300.0, 20.0)
 		run.terrain.ensure(560.0, 300.0)
 		run.duel.start(run.rider, 0)
@@ -330,6 +334,137 @@ func _duels() -> void:
 		idle.rider.speed = 20.0
 		idle.step(false, false, false)
 	expect(idle.duel.state == DuelSim.State.LOST and idle.time > 25.0 and idle.time < 28.0 and idle.stats.snaps == 0 and idle.rider.state != RiderSim.State.CRASH, "an ignored duel ended after %.1f s" % idle.time)
+
+
+## Big moments come about every 700 to 900 m, all six before one returns.
+func _moment_rhythm() -> void:
+	var first_low: float = 1.0e9
+	var first_high: float = 0.0
+	var gaps: PackedFloat32Array = PackedFloat32Array()
+	var twice: int = 0
+	var rude: int = 0
+	for s: int in 40:
+		var terrain: Terrain = Terrain.new(s, tuning)
+		var x: float = 0.0
+		var last: Vector2 = Vector2(-1.0, -1.0)
+		var seen: int = 0
+		var six: Dictionary = {}
+		var amount: int = 0
+		while x < 6500.0:
+			terrain.ensure(x + 300.0, x)
+			for e: Element in terrain.elements:
+				if e.kind != Element.Kind.MOMENT or e.id <= seen:
+					continue
+				seen = e.id
+				amount += 1
+				if amount <= MomentSim.COUNT:
+					six[e.variant] = true
+				if last.x < 0.0:
+					first_low = minf(first_low, e.x0)
+					first_high = maxf(first_high, e.x0)
+					rude += 1 if e.variant == MomentSim.STORM or e.variant == MomentSim.BRIDGE else 0
+				else:
+					gaps.append(e.x0 - last.x)
+					twice += 1 if int(last.y) == e.variant else 0
+				last = Vector2(e.x0, e.variant)
+			x += 60.0
+		expect(six.size() == MomentSim.COUNT, "only %d different big moments in six" % six.size())
+	gaps.sort()
+	var total: float = 0.0
+	for gap: float in gaps:
+		total += gap
+	expect(first_low >= 480.0 and first_high <= 760.0, "first big moment at %d to %d m" % [int(first_low), int(first_high)])
+	expect(gaps[0] >= 540.0 and gaps[-1] <= 1300.0 and total / float(gaps.size()) <= 950.0, "big moments every %d to %d m, %d on average" % [int(gaps[0]), int(gaps[-1]), int(total / float(gaps.size()))])
+	expect(twice == 0 and rude == 0, "%d big moments twice in a row, %d wild ones first" % [twice, rude])
+
+
+## Every one, ridden by the bot: it lasts 20 to 35 seconds, can be survived,
+## and ends.
+func _moment_rides() -> void:
+	for kind: int in MomentSim.COUNT:
+		var total: float = 0.0
+		var done_rides: int = 0
+		for s: int in 14:
+			var run: RunSim = RunSim.new(s, tuning, 0.4)
+			run.terrain.wanted_moments = PackedInt32Array([kind])
+			run.rider.place(3.0, 13.0)
+			var bot: Bot = Bot.new(s)
+			var from: float = -1.0
+			while not run.over and run.stats.moments == 0 and run.time < 90.0:
+				bot.step(run, run.rider.x + maxf(run.rider.vx * CameraRig.SEE_AHEAD, 23.0))
+				run.step(bot.pressed, bot.released, bot.held)
+				run.events.clear()
+				if from < 0.0 and run.moment.kind == kind:
+					from = run.time
+			if run.stats.moments > 0:
+				done_rides += 1
+				total += run.time - from
+				expect(run.stats.score >= MomentSim.REWARD, "no reward for the %s" % MomentSim.NAMES[kind])
+		var average: float = total / float(maxi(done_rides, 1))
+		expect(done_rides >= 7, "the bot got through the %s %d of 14 times" % [MomentSim.NAMES[kind], done_rides])
+		expect(average >= 19.5 and average <= 35.0, "the %s last %.1f s" % [MomentSim.NAMES[kind], average])
+
+
+func _moment_rules() -> void:
+	# The storm takes one who only waits, and every trick pushes it back.
+	for tricks: bool in [false, true]:
+		var run: RunSim = _flat(0.17, 22.0)
+		_add(run, Element.Kind.MOMENT, 5.0, 460.0).variant = MomentSim.STORM
+		for i: int in 120 * 14:
+			run.rider.speed = 23.5
+			if tricks and i % 200 == 0:
+				run.tricks.add(Tricks.Trick.FLIP)
+			run.step(false, false, false)
+			if run.rider.state == RiderSim.State.CRASH:
+				break
+		expect((run.rider.fall == RiderSim.Fall.STORM) != tricks and (run.rider.state == RiderSim.State.CRASH) != tricks, "storm with tricks %s" % tricks)
+	# The bridge falls under one who is slow, and holds for one who is quick.
+	for quick: bool in [false, true]:
+		var run: RunSim = _flat(0.17, 22.0)
+		_add(run, Element.Kind.MOMENT, 2.0, 460.0).variant = MomentSim.BRIDGE
+		_add(run, Element.Kind.BRIDGE, 10.0, 420.0).load_x = 10.0
+		for i: int in 120 * 14:
+			run.rider.speed = 27.0 if quick else 15.0
+			run.step(false, false, false)
+			if run.rider.state == RiderSim.State.CRASH:
+				break
+		expect((run.rider.state == RiderSim.State.CRASH) != quick, "bridge with speed %s" % quick)
+	# A tap on every back carries her through the whole tune.
+	var best: int = 0
+	for s: int in 6:
+		var run: RunSim = RunSim.new(s, tuning, 0.4)
+		run.second_chances = 9
+		run.terrain.wanted_moments = PackedInt32Array([MomentSim.CARAVAN])
+		run.rider.place(3.0, 13.0)
+		var bot: Bot = Bot.new(s)
+		while run.stats.moments == 0 and run.time < 90.0:
+			bot.step(run, run.rider.x + 45.0)
+			var on: bool = run.rider.state == RiderSim.State.ROPE and run.rider.ride != null and run.rider.ride.kind == Element.Kind.CAMEL
+			var hop: bool = run.moment.kind == MomentSim.CARAVAN and run.stats.camels > 0 and run.rider.camel_row > 0
+			run.step(on if hop else bot.pressed, not hop and bot.released, not hop and bot.held)
+			run.events.clear()
+		best = maxi(best, run.stats.camel_row)
+	expect(best >= MomentSim.TUNE, "the longest row of camels is %d" % best)
+	# A low ceiling takes the ribbons, never the ride.
+	var run: RunSim = _flat(0.15, 20.0)
+	_add(run, Element.Kind.TUNNEL, 10.0, 120.0, 3.4)
+	run.tricks.add(Tricks.Trick.FLIP)
+	var bonk: bool = false
+	for i: int in 500:
+		run.step(i == 100, false, false)
+		bonk = bonk or _had(run, SimEvents.Type.BONK)
+		run.events.clear()
+	expect(bonk and run.tricks.ribbons == 0 and run.rider.state == RiderSim.State.GROUND, "the ceiling of the tunnel")
+	# Two strings in one jump at the festival.
+	var most: int = 0
+	for at: int in range(10, 150, 8):
+		var fest: RunSim = _flat(0.3, 23.0)
+		_rival(fest, 40.0, Element.Mood.STILL).theme = MomentSim.FESTIVAL + 1
+		_rival(fest, 58.0, Element.Mood.STILL).theme = MomentSim.FESTIVAL + 1
+		for i: int in 420:
+			fest.step(i == at, false, i >= at and i < at + 300)
+		most = maxi(most, fest.stats.cuts_in_jump)
+	expect(most >= 2, "%d cuts in one jump at the festival" % most)
 
 
 ## Calm rides keep the gentle style of the first version.

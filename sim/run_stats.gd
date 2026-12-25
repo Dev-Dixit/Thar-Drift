@@ -46,6 +46,23 @@ var cuts: int = 0
 var snaps: int = 0
 var duels_won: int = 0
 var ribbons_spent: int = 0
+## Most kites cut in one flight.
+var cuts_in_jump: int = 0
+## Big moments ridden to their end, and the ones done in the best way.
+var moments: int = 0
+var rooftops: int = 0
+var rooftops_clean: int = 0
+var roof_row: int = 0
+var storms: int = 0
+var storms_clean: int = 0
+var festivals: int = 0
+var caravans: int = 0
+var camels: int = 0
+var camel_row: int = 0
+var bridges: int = 0
+var bridges_clean: int = 0
+var wells: int = 0
+var wells_clean: int = 0
 ## Every different set of tricks finished in one chain, as bit masks.
 var chain_masks: Dictionary = {}
 var _perfect_now: int = 0

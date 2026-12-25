@@ -465,6 +465,44 @@ def adventure():
     save("victory", win, -6, 0.35, HALL, 1.0, 32000)
 
 
+def reed(freq, seconds):
+    """A small double reed pipe for the festival: nasal, bright, bent into tune."""
+    x = t(seconds)
+    bend = 1 - 0.05 * np.exp(-x / 0.05) + 0.007 * np.sin(2 * np.pi * 5.6 * x) * np.clip(x / 0.35, 0, 1)
+    phase = 2 * np.pi * np.cumsum(freq * bend) / RATE
+    y = np.zeros(len(x))
+    for k in range(1, 18):
+        f = freq * k
+        if f > 7500:
+            break
+        gain = 0.25 + 1.0 / (1 + ((f - 1250) / 380) ** 2) + 0.55 / (1 + ((f - 2900) / 600) ** 2)
+        y += gain / k ** 0.75 * np.sin(k * phase + k)
+    return y * np.clip(x / 0.025, 0, 1) * np.clip((seconds - x) / 0.18, 0, 1) * (0.7 + 0.3 * np.exp(-x / 0.2))
+
+
+def big_moments():
+    """Round 2: camel bells that play a tune, a gong, a cheering crowd, the
+    calls of three kinds of rivals and the reed pipe of the festival."""
+    save = lambda name, x, peak, amount=0.16, space=SMALL, tail=0.45, rate=24000, mono=True: write(
+        name, level(wet(x, amount, space, tail), peak), mono=mono, rate=rate)
+    clang = ((1, 1.0, 0.30), (2.4, 0.45, 0.16), (3.9, 0.25, 0.10), (0.5, 0.25, 0.3))
+    for i, step in enumerate((10, 12, 13, 15, 14, 13, 12, 15)):
+        save("camel_%d" % i, bell(note(step), 0.75, clang, 0.10), -5, 0.18, SMALL, 0.15, 22050)
+    save("gong", bell(98, 1.9, ((1, 1.0, 0.4), (1.52, 0.6, 0.32), (2.31, 0.5, 0.24), (3.17, 0.35, 0.16), (4.6, 0.2, 0.1)), 0.05), -5, 0.3, HALL, 0.4)
+    cheer = crowd(((0.03, 0.95, "a", "e"),), 1.1, 15, 150, 360)
+    claps = np.zeros(cheer.shape[1])
+    for _ in range(46):
+        at = int(rng.uniform(0.02, 1.0) * RATE)
+        clap = band(rng.standard_normal(1200), 900, 3800) * np.exp(-np.arange(1200) / rng.uniform(150, 330))
+        claps[at:at + 1200] += clap[: len(claps) - at] * rng.uniform(0.3, 1.0)
+    save("cheer", cheer / np.abs(cheer).max() + claps / np.abs(claps).max() * 0.5, -6, 0.3, HALL, 0.5)
+    calls = ((((0.05, 0.62, "o", "e"),), 175), (((0.05, 0.26, "a", "a"), (0.36, 0.66, "i", "i")), 265), (((0.05, 0.18, "e", "e"), (0.25, 0.38, "e", "e"), (0.45, 0.75, "o", "o")), 118))
+    for i, (parts, pitch) in enumerate(calls):
+        save("call_%d" % i, voice(pitch, parts, 0.8, 1.2), -6, 0.25, HALL, 0.3)
+    for i in range(8):
+        write("reed_%d" % i, level(wet(reed(note(i + 5), 0.62), 0.22, SMALL, 0.25), -5), ogg=True, quality=2, mono=True)
+
+
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
     if f.endswith((".ogg", ".wav")):
@@ -473,5 +511,6 @@ music()
 loops()
 effects()
 adventure()
+big_moments()
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".wav")))
 print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".wav"))]), total / 1048576))

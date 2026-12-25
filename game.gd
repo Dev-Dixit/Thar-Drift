@@ -17,6 +17,12 @@ const KITE_CUT: Color = Color("#FFE45C")
 const LOST: Color = Color("#FF9A84")
 const STRING_HINT: String = "Flip through the string"
 const PRIZE_FLOWERS: int = 200
+const MOMENT_WORDS: PackedStringArray = [
+	"Rooftop run! Stay off the street", "Storm wall! Tricks push it back", "Kite festival! Every cut lifts you up",
+	"Camel caravan! Tap on every back", "The bridge is falling! Do not stop", "Stepwell plunge! Hold on",
+]
+const MOMENT_ENDS: PackedStringArray = ["Across the old town!", "You outran the storm!", "What a festival!", "Good ride, caravan!", "Safe on the other side!", "Back into the light!"]
+const MOMENT_CLEAN: PackedStringArray = ["Never touched the street!", "Not one rock broken!", "Two cuts in one jump!", "You played the whole tune!", "Not one sloppy step!", "A perfect plunge!"]
 
 var mode: Mode = Mode.LOADING
 var tuning: Tuning
@@ -316,6 +322,7 @@ func tick(dt: float) -> void:
 		sound.react(run.events, run.rider.state == RiderSim.State.CRASH)
 		if view.has_thunder():
 			sound.play("thunder", -9.0, 0.1)
+		sound.music.slowed = _slow > 0.0 or _freeze > 0.0
 		sound.update(dt, run, mode == Mode.RUN, menu != "")
 		run.events.clear()
 	view.camera.title = move_toward(view.camera.title, _title_goal, dt / EASE_OUT_TIME)
@@ -404,7 +411,25 @@ func _after_step(dt: float) -> void:
 			SimEvents.Type.CUT:
 				_slow_down(0.0, SLOW_TIME)
 				_buzz(50, 0.7)
-				_say("Kai po che!", _beside(7.0, -4.2), KITE_CUT, 58)
+				var cuts: int = int(run.events.values[i])
+				_say("Kai po che!" if cuts < 2 else "Kai po che!  %d in a row" % cuts, _beside(7.0, -4.2), KITE_CUT, 58)
+			SimEvents.Type.MOMENT_ON:
+				ui.toast(MOMENT_WORDS[int(run.events.values[i])], true)
+			SimEvents.Type.MOMENT_DONE:
+				_buzz(60, 0.7)
+				_say("%s  +%d" % [(MOMENT_CLEAN if run.moment.clean else MOMENT_ENDS)[int(run.events.values[i])], run.moment.reward()], _beside(8.0, -5.0), Style.MARIGOLD, 46)
+			SimEvents.Type.CAMEL:
+				_buzz(20, 0.4)
+				var row: int = int(run.events.values[i])
+				if row == MomentSim.TUNE:
+					_say("The whole tune!", _beside(6.4, -4.0), Style.MARIGOLD, 52)
+				elif row > 1:
+					_say("%d in a row" % row, _beside(5.0, -3.6), Style.CREAM, 34)
+			SimEvents.Type.STORM_BACK:
+				_say("Pushed it back!", _beside(9.5, -5.6), Style.CREAM, 34)
+			SimEvents.Type.BONK:
+				_buzz(60, 0.6)
+				_say("Mind your head!", _beside(5.6, -3.6), LOST)
 			SimEvents.Type.DUEL_CUT:
 				_slow_down(0.0, SLOW_TIME)
 				_buzz(50, 0.7)

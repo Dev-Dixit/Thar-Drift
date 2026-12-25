@@ -54,6 +54,7 @@ var _halo: MeshInstance2D = MeshInstance2D.new()
 var _flowers: MultiMeshInstance2D = MultiMeshInstance2D.new()
 var _flower_keys: PackedInt32Array = PackedInt32Array()
 var _weather: WeatherView
+var _moments: MomentView
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _dust_color: Color = Color.WHITE
 
@@ -79,18 +80,22 @@ func _init(tuning: Tuning) -> void:
 	light.glow(Vector2.ZERO, 4.6, Color(1.0, 0.80, 0.56, 0.34))
 	_halo.mesh = light.build()
 	_make_ring()
-	for node: Node2D in [_roadside, _elements, _rivals.towers, _halo, _ground, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _dust, kite_view, rider_view, _bits]:
+	_moments = MomentView.new(quad)
+	for node: Node2D in [_roadside, _moments.back, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _moments.camels, _chaser, _flowers, _rivals, _ring, _dust, kite_view, rider_view, _bits, _moments.roof]:
 		_world.add_child(node)
 	add_child(_weather.sand)
 	add_child(_weather.rain)
 	add_child(_weather.rush)
+	add_child(_moments.dark)
 	add_child(_foreground)
+	add_child(_moments.storm)
 	add_child(_weather.front)
 
 
 func _ready() -> void:
 	for node: CanvasItem in [_weather.sand, _weather.rain, _weather.rush, _flowers]:
 		Shape.never_cull(node)
+	_moments.ready()
 
 
 ## A ring of dust that runs outwards after a perfect landing.
@@ -150,6 +155,7 @@ func show_run(next: RunSim, title: float) -> void:
 	_chaser.forget()
 	_rivals.forget(run)
 	_foreground.forget()
+	_moments.forget()
 	_ring_time = 99.0
 	camera.duel_y = 1.0e9
 	_dust.clear()
@@ -198,6 +204,9 @@ func update(dt: float, alpha: float) -> void:
 	_chaser.update(dt, run.chaser, alpha, run.terrain, at + Vector2(0, -0.4), rider.is_flying())
 	_rivals.update(dt, run, alpha, left, right, prize)
 	_foreground.update(camera, screen, run.seed_value, palette.colors[Palette.NEAR])
+	_moments.update(dt, run, alpha, camera, screen)
+	_foreground.modulate.a = 1.0 - _moments.deep
+	_foreground.visible = _moments.deep < 0.99
 	_ring_time += dt
 	_ring.visible = _ring_time < 0.55
 	if _ring.visible:
@@ -261,6 +270,7 @@ func _paint(now: bool) -> void:
 	var light: Color = Palette.blend(near, c[Palette.SUN], 0.20)
 	_ground.paint(near, light, near.darkened(0.34))
 	_elements.paint(near)
+	_moments.paint(near, horizon, clampf(palette.lamp, 0.0, 1.0))
 	_dust_color = Palette.blend(near, c[Palette.HORIZON], 0.62)
 	var tint: Color = c[Palette.LIGHT]
 	var rider: Color = c[Palette.RIDER]
@@ -351,6 +361,25 @@ func _react(at: Vector2) -> void:
 			SimEvents.Type.NEAR_MISS:
 				camera.kick(0.7)
 				_burst(at + Vector2(0, 0.4), 8, 3.0)
+			SimEvents.Type.CAMEL:
+				rider_view.landed(7.0)
+				_scatter(at + Vector2(0.4, -0.3), 7, Props.MARIGOLD)
+			SimEvents.Type.STORM_BACK:
+				camera.kick(0.8)
+				for k: int in 14:
+					_dust.emit(_time, Vector2(run.moment.front + _rng.randf_range(0, 4), at.y - _rng.randf_range(0, 7)), Vector2(run.rider.vx * 0.3 - _rng.randf_range(4, 14), _rng.randf_range(-3, 3)), _rng.randf_range(0.3, 0.8), 0.9, Color(_dust_color, 0.6))
+			SimEvents.Type.PLANKS:
+				if run.moment.bridge != null:
+					var gone: float = run.moment.bridge.load_x
+					for k: int in 5:
+						_bits.emit(_time, Vector2(gone + _rng.randf_range(-2, 1), run.terrain.y_at(gone) + _rng.randf_range(-0.2, 0.6)), Vector2(_rng.randf_range(-3, 4), _rng.randf_range(-6, 1)), _rng.randf_range(0.06, 0.16), 1.0, Color("#C98A57"))
+			SimEvents.Type.BONK:
+				camera.crash()
+				_scatter(at + Vector2(0.2, -1.9), 12, Props.STONE_SHADE)
+			SimEvents.Type.MOMENT_DONE:
+				camera.kick(1.4)
+				for k: int in 40:
+					_bits.emit(_time, at + Vector2(_rng.randf_range(-3, 14), -_rng.randf_range(2, 8)), Vector2(run.rider.vx * 0.9 + _rng.randf_range(-6, 6), _rng.randf_range(-9, 2)), _rng.randf_range(0.10, 0.24), 1.8, KiteView.RIBBON_COLORS[k % 8])
 			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
 				camera.kick(1.3)
 				_scatter(at + Vector2(0, -1.0), 16, RivalView.STRING)
@@ -414,4 +443,5 @@ func warm_up() -> void:
 	_ring.visible = true
 	_ring_time = 0.0
 	_chaser.warm_up()
+	_moments.warm_up()
 	_rivals.warm_up()

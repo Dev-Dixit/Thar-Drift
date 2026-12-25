@@ -107,6 +107,12 @@ func step(dt: float, rider: RiderSim, stats: RunStats) -> void:
 	y = _terrain.y_at(x)
 
 
+## Something bigger begins: he loses sight of her.
+func lose(rider: RiderSim, stats: RunStats) -> void:
+	if is_active():
+		_give_up(rider, stats)
+
+
 func _watch_posts(rider: RiderSim) -> void:
 	if rider.x < FROM_DISTANCE or rider.state == RiderSim.State.CRASH:
 		return

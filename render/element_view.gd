@@ -4,7 +4,7 @@ extends Node2D
 ## Two parents: things behind the sand line and things on top of it.
 
 const GRAVITY: float = 26.0
-const POOL_SIZES: PackedInt32Array = [8, 4, 3, 5, 2, 4, 3, 0, 2, 3, 3, 2, 4, 0, 0]
+const POOL_SIZES: PackedInt32Array = [8, 4, 3, 5, 2, 4, 3, 0, 2, 3, 3, 2, 5, 0, 0, 0, 0, 0, 0]
 
 var front: Node2D = Node2D.new()
 var _back: Node2D = Node2D.new()
@@ -288,6 +288,8 @@ func _build_houses(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 		var top1: float = lerpf(e.y0, e.y1, (x + w) / length)
 		var foot: float = maxf(terrain.y_at(e.x0 + x), terrain.y_at(e.x0 + x + w)) + 1.2
 		var wash: Color = [Props.STONE_LIGHT, Color("#C9A7A0"), Color("#E3B77C"), Color("#A9B7C4")][rng.randi_range(0, 3)]
+		if e.theme == MomentSim.ROOFTOPS + 1:
+			wash = Scenery.BLUES[rng.randi_range(0, Scenery.BLUES.size() - 1)]
 		s.poly(PackedVector2Array([Vector2(x + 0.05, top0 + 0.1), Vector2(x + w - 0.05, top1 + 0.1), Vector2(x + w - 0.05, foot), Vector2(x + 0.05, foot)]), wash, wash.lerp(Props.STONE_SHADE, 0.55))
 		var tall: float = foot - 1.2 - maxf(top0, top1)
 		for j: int in 3:
@@ -326,7 +328,9 @@ func _build_rope(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 		var x: float = minf(float(k) * 0.5, e.x1 - e.x0 - 0.001)
 		line.append(Vector2(x, e.rope_y(e.x0 + x, 0.7) + 0.03))
 	s.stroke(line, 0.085, 0.085, Color("#7A4A3A"))
-	var pennants: int = int((e.x1 - e.x0) / 0.95)
+	if e.theme == MomentSim.ROOFTOPS + 1:
+		_hang_washing(s, e)
+	var pennants: int = int((e.x1 - e.x0) / 0.95) if e.theme != MomentSim.ROOFTOPS + 1 else 0
 	for k: int in pennants:
 		var x: float = (float(k) + 0.5) * 0.95
 		var y: float = e.rope_y(e.x0 + x, 0.7) + 0.06
@@ -335,6 +339,24 @@ func _build_rope(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 		s.poly(PackedVector2Array([Vector2(x - 0.26, y), Vector2(x + 0.26, y), Vector2(x + 0.13, y + 0.32), Vector2(x, y + 0.62), Vector2(x - 0.13, y + 0.32)]), tone)
 	s.build(node.mesh as ArrayMesh)
 	(node.material as ShaderMaterial).set_shader_parameter("span", span)
+
+
+## Shirts and long cloths instead of flags between the roofs of the town.
+func _hang_washing(s: Shape, e: Element) -> void:
+	var x: float = 0.9
+	var k: int = e.variant
+	while x < e.x1 - e.x0 - 1.6:
+		var y: float = e.rope_y(e.x0 + x, 0.7) + 0.05
+		var tone: Color = Props.CLOTHS[k % Props.CLOTHS.size()]
+		if k % 3 == 0:
+			s.point_sway = PackedInt32Array([0, 0, 3, 3])
+			s.poly(PackedVector2Array([Vector2(x, y), Vector2(x + 1.5, y), Vector2(x + 1.45, y + 1.75), Vector2(x + 0.05, y + 1.7)]), tone, tone.darkened(0.18))
+			x += 1.85
+		else:
+			s.point_sway = PackedInt32Array([0, 0, 1, 1, 2, 2, 1, 1])
+			s.poly(PackedVector2Array([Vector2(x + 0.25, y), Vector2(x + 0.85, y), Vector2(x + 1.25, y + 0.42), Vector2(x + 0.95, y + 0.58), Vector2(x + 0.88, y + 1.15), Vector2(x + 0.22, y + 1.15), Vector2(x + 0.15, y + 0.58), Vector2(x - 0.15, y + 0.42)]), tone, tone.darkened(0.15))
+			x += 1.6
+		k += 1
 
 
 func _build_wall(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
@@ -398,7 +420,11 @@ func _build_water(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
 
 ## Two cliff edges and a dark, hazy bottom. Tones are brightness of the sand.
 func _build_ravine(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:
-	_build_gap(terrain, e, node)
+	if e.theme == MomentSim.BRIDGE + 1:
+		# Missing planks: the bridge itself shows them.
+		(node.mesh as ArrayMesh).clear_surfaces()
+	else:
+		_build_gap(terrain, e, node)
 	var flags: MeshInstance2D = node.get_meta("flags")
 	var fx: float = e.x0 - 11.0
 	flags.visible = true

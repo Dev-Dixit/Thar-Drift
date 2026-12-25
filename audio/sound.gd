@@ -59,8 +59,15 @@ const EVENTS: Dictionary = {
 	SimEvents.Type.SHORTCUT: ["guard_bell", 1, -9.0, 0.0],
 	SimEvents.Type.SHORTCUT_PASSED: ["safe", 1, -13.0, 0.0],
 	SimEvents.Type.SECOND_RIDER: ["drum_low", 3, -6.0, 0.0],
+	SimEvents.Type.MOMENT_ON: ["gong", 1, -5.0, 0.0],
+	SimEvents.Type.MOMENT_DONE: ["victory", 1, -9.0, 0.0],
+	SimEvents.Type.CAMEL: ["camel", 8, -5.0, 0.0],
+	SimEvents.Type.STORM_BACK: ["lasso_throw", 1, -7.0, 0.06],
+	SimEvents.Type.PLANKS: ["wood", 3, -14.0, 0.12],
+	SimEvents.Type.BONK: ["thud", 3, -4.0, 0.05],
+	SimEvents.Type.CALL: ["call", 3, -13.0, 0.04],
 }
-const OTHERS: Dictionary = {"tap": 3, "goal": 1, "thunder": 1, "kaipoche": 3, "thud": 3}
+const OTHERS: Dictionary = {"tap": 3, "goal": 1, "thunder": 1, "kaipoche": 3, "thud": 3, "cheer": 1}
 const LOOPS: PackedStringArray = ["wind", "storm", "sand", "rope", "stone", "water", "rain", "gallop"]
 const DRONES: PackedStringArray = ["drone_day", "drone_night"]
 const QUIET: float = 0.002
@@ -83,6 +90,7 @@ var _levels: Dictionary = {}
 var _last: Dictionary = {}
 var _row: int = 0
 var _row_time: float = 0.0
+var _master: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -171,6 +179,19 @@ func react(events: SimEvents, fell: bool) -> void:
 				play("clean", -9.0, 0.03)
 			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
 				play("kaipoche", -5.0, 0.03)
+				if type == SimEvents.Type.CUT and events.values[i] > 1.5:
+					play("cheer", -6.0, 0.04)
+			SimEvents.Type.MOMENT_DONE:
+				play("cheer", -9.0, 0.03)
+			SimEvents.Type.CAMEL:
+				# Every back in a row rings the next note of the tune.
+				index = (int(events.values[i]) - 1) % MomentSim.TUNE
+			SimEvents.Type.CALL:
+				index = int(events.values[i])
+			SimEvents.Type.HUNT:
+				play("call", -10.0, 0.04, Element.Mood.HUNTER)
+			SimEvents.Type.DUEL_STRIKE:
+				play("call", -8.0, 0.05, _master)
 			SimEvents.Type.CHASE_OFF:
 				if fell:
 					continue
@@ -180,6 +201,7 @@ func react(events: SimEvents, fell: bool) -> void:
 ## Loops follow what she is doing. Called once per frame.
 func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	_row_time = maxf(_row_time - dt, 0.0)
+	_master = run.duel.variant
 	if resting or not awake:
 		return
 	var rider: RiderSim = run.rider
@@ -190,7 +212,8 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	var quiet: float = 0.35 if soft else 1.0
 	var a: Ambience = run.ambience
 	_loop(dt, "wind", (0.16 + 0.50 * speed * speed + 0.30 * high + 0.18 * a.wind) * quiet, 0.82 + 0.34 * speed + 0.12 * high, 2.0)
-	_loop(dt, "storm", a.storm * 0.62 * quiet, 0.95 + 0.15 * speed, 1.0)
+	var roar: float = clampf(1.15 - (rider.x - run.moment.front) / 26.0, 0.25, 1.0) if run.moment.kind == MomentSim.STORM else 0.0
+	_loop(dt, "storm", maxf(a.storm * 0.62, roar) * quiet, 0.95 + 0.15 * speed, 1.0)
 	_loop(dt, "rain", a.rain * 0.60 * quiet, 1.0, 1.0)
 	_loop(dt, "sand", (0.10 + 0.60 * speed) * quiet if on_sand and speed > 0.02 else 0.0, 0.74 + 0.52 * speed, 7.0)
 	_loop(dt, "rope", 0.62 * quiet if rider.state == RiderSim.State.ROPE and rider.ride.kind == Element.Kind.ROPE else 0.0, 0.80 + 0.45 * speed, 7.0)
@@ -199,8 +222,8 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	var near: float = clampf(1.0 - (rider.x - run.chaser.x) / 34.0, 0.0, 1.0) if run.chaser.state == ChaserSim.State.CHASE else 0.0
 	_loop(dt, "gallop", 0.75 * near * quiet, 1.0 + 0.012 * run.chaser.speed, 3.0)
 	music.update(dt, run, riding, night, gain(music_volume) * (0.45 if soft else 1.0))
-	var drone: float = gain(music_volume) * (0.45 if soft else 1.0) * 0.80
-	_loop(dt, "drone_day", drone * (1.0 - night), 1.0, 0.25, false)
+	var drone: float = gain(music_volume) * (0.45 if soft else 1.0) * 0.80 * (1.0 - 0.8 * music.hush)
+	_loop(dt, "drone_day", drone * (1.0 - night), 1.0, 0.25 + 2.5 * music.hush, false)
 	_loop(dt, "drone_night", drone * night, 1.0, 0.25, false)
 
 

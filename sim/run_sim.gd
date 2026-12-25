@@ -14,6 +14,7 @@ var chaser: ChaserSim
 var ambience: Ambience
 var rivals: RivalSim
 var duel: DuelSim
+var moment: MomentSim
 var stats: RunStats = RunStats.new()
 var events: SimEvents = SimEvents.new()
 var seed_value: int = 0
@@ -34,6 +35,7 @@ func _init(seed_in: int, tuning_in: Tuning, start_time: float = 0.3, only_region
 	chaser = ChaserSim.new(tuning, terrain, events)
 	rivals = RivalSim.new(tuning, terrain, events, tricks, stats)
 	duel = DuelSim.new(tuning, terrain, events, tricks, stats)
+	moment = MomentSim.new(tuning, terrain, events, tricks, stats)
 	ambience = Ambience.new(seed_in, start_time)
 
 
@@ -63,8 +65,17 @@ func step(pressed: bool, released: bool, held: bool) -> void:
 	terrain.step(DT, rider.x)
 	rivals.step(DT, rider)
 	if not calm:
-		duel.step(DT, rider)
-		if not duel.is_active():
+		var was: int = moment.kind
+		moment.step(DT, rider)
+		if moment.kind != was and moment.is_active():
+			# A big moment has the stage for itself.
+			chaser.lose(rider, stats)
+			duel.leave()
+		if not moment.is_active():
+			duel.step(DT, rider)
+		elif duel.state != DuelSim.State.OFF:
+			duel.step(DT, rider)
+		if not duel.is_active() and not moment.is_active() or chaser.state == ChaserSim.State.LOST:
 			chaser.step(DT, rider, stats)
 	ambience.step(DT)
 	if rider.state == RiderSim.State.CRASH:
@@ -97,4 +108,5 @@ func fingerprint() -> int:
 		rider.x, rider.y, rider.vx, rider.vy, rider.angle, rider.speed, rider.state,
 		stats.score, stats.flowers, stats.flips, tricks.charge, chaser.x, ambience.day_time,
 		ambience.weather, terrain.generated_to, chaser.second_x, duel.cuts, stats.cuts, stats.near_misses, terrain.elements.size(),
+		moment.kind, moment.front, stats.moments, stats.camels,
 	])
