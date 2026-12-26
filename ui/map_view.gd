@@ -62,6 +62,9 @@ func _init(journey: Journey, golden: Dictionary) -> void:
 		var words: Label = Style.label(journey.title(i), 21, Color("#5A3328"), true)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.size = Vector2(170, 28)
+		# A trail never runs through a name.
+		words.add_theme_color_override("font_outline_color", Color("#EED7A6"))
+		words.add_theme_constant_override("outline_size", 10)
 		_names.append(words)
 		add_child(words)
 		var button: Button = Button.new()
@@ -102,7 +105,7 @@ func show_state(reached: int, shown: int, start: int) -> void:
 	for i: int in _trails.size():
 		_trails[i].modulate = Color("#A8432F") if i < reached else Color("#B98E62", 0.65)
 	_ring.position = _spots[shown] + Vector2(0, -0.05)
-	_pin.position = _spots[start] + Vector2(-0.62, 0.36)
+	_pin.position = _spots[start] + Vector2(0.64, 0.12)
 	# The kite waits near the next place. At the end it is hers.
 	_kite_at = _spots[mini(reached + 1, _spots.size() - 1)] + Vector2(0.62, -0.62)
 

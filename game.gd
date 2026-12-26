@@ -470,7 +470,7 @@ func _slow_down(freeze: float, slow: float) -> void:
 ## A calm ride stays quiet: no big words there.
 func _say(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40) -> void:
 	if not run.calm:
-		ui.shout(words, at, color, size)
+		ui.shout(words, at, color, size, _beside(1.6, 0.0).x)
 
 
 ## Where words about Mira go on the screen.

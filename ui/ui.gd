@@ -154,7 +154,7 @@ func hint(words: String, at: Vector2) -> void:
 
 
 ## Words that pop up at a place on the screen, rise and fade.
-func shout(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40) -> void:
+func shout(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40, from: float = 0.0) -> void:
 	# Room to rise, and a second one goes below the first.
 	at.y = maxf(at.y, 230.0)
 	for i: int in _shouts.size():
@@ -166,6 +166,10 @@ func shout(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 4
 	label.add_theme_color_override("font_color", color)
 	label.reset_size()
 	label.pivot_offset = label.size * 0.5
+	# Words begin beside Mira and never lie over her, also on a narrow screen.
+	if from > 0.0:
+		at.x = maxf(at.x, from + label.size.x * 0.5)
+		label.pivot_offset.x = 0.0
 	_shout_age[_next_shout] = 0.0
 	_shout_at[_next_shout] = at
 	_next_shout = (_next_shout + 1) % _shouts.size()

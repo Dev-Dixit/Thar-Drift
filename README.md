@@ -63,7 +63,7 @@ The setup installs Godot, the export templates, a virtual screen and the Android
 bash tools/verify.sh
 ```
 
-Runs all 18 checks in about 4 minutes and ends with `VERIFY: ALL PASS`. Names run only some of them: `bash tools/verify.sh bot terrain`.
+Runs all 19 checks in about 6 minutes and ends with `VERIFY: ALL PASS`. Names run only some of them: `bash tools/verify.sh bot terrain`.
 
 ```bash
 bash tools/shots.sh

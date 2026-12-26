@@ -133,7 +133,7 @@ func _riding() -> void:
 			await _ride(83 + s, 0, 2, 0)
 			_until(func() -> bool: return game.run.rider.x > 420.0 and game.run.rider.is_grounded(), 60.0)
 			game.run.chaser.start(game.run.rider)
-			while game.run.chaser.is_active() and not _guard_close():
+			while game.run.chaser.is_active() and not _guard_close() and game.run.rider.state != RiderSim.State.CRASH:
 				_one(false)
 			if _guard_close():
 				break
@@ -391,8 +391,8 @@ func _stage_big(s: int, kind: int) -> void:
 	game.ui.hud.open()
 	game.run.terrain.wanted_moments = PackedInt32Array([kind])
 	game.run.terrain.begin_moment_soon()
-	game.run.rider.place(100.0, 20.0)
 	game.run.terrain.ensure(100.0 + RunSim.GENERATE_AHEAD, 100.0)
+	game.run.rider.place(100.0, 20.0)
 	game.view.show_run(game.run, 0.0)
 
 
@@ -403,9 +403,13 @@ func _stage(s: int, special: int) -> void:
 	game.ui.hud.open()
 	var run: RunSim = game.run
 	if special >= 0:
-		run.rider.place(1000.0 if special < 8 else 300.0 if special == 9 else 500.0, 21.0)
+		var at: float = 1000.0 if special < 8 else 300.0 if special == 9 else 500.0
+		if special < 8:
+			run.terrain.postpone_moments()
+		run.terrain.ensure(at + 20.0, at)
+		run.rider.place(at, 21.0)
 		if special == ChaserSim.Habit.SHORTCUT:
-			run.terrain._plan = PackedStringArray(["guard_road", "guard_road"])
+			run.terrain._plan = PackedStringArray(["guard_road", "guard_road", "guard_road"])
 		run.terrain.ensure(run.rider.x + RunSim.GENERATE_AHEAD, run.rider.x)
 		if special < 8:
 			run.chaser.start(run.rider, special)
