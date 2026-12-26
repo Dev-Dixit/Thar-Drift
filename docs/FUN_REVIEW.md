@@ -1,4 +1,4 @@
-# Fun review, round 1
+# Fun review, rounds 1 and 2
 
 Every new moment was saved as a strip of 8 frames with `bash tools/shots.sh`, opened and asked three questions:
 
@@ -49,6 +49,28 @@ The strips are replays of button presses in the real game (`strip_*.png` in `sho
 | Duel won, `strip_duel` | The last cut with little time: a pot stands right in the way | The pot under the string, or 25 seconds gone | Yes: his large tiger kite is hers now |
 | Duel lost, `strip_duel_lost` | Watch his string, or watch the ground | The strip shows it: she misses the pot in her way, falls, and the duel is over with the ride. If only the 25 seconds run out, she rides on without the prize | Yes: he is lifted away by his own kite with "Ha ha! Maybe next time" |
 
+## U5 Big moments
+
+| Moment, strip | Deciding | What could go wrong | Show a friend? |
+| :- | :- | :- | :- |
+| Rooftop run, `strip_rooftops` | Which gap to jump and which to cross on an awning, or give up the roofs for the street | Falling short means the street, with pots, rocks and a cart | Yes: a whole blue town to ride over |
+| Storm wall, `strip_storm` | Flip once more to push it back, or play safe and feel it come closer | It swallows her. A missed trick costs the metres she needs | Yes: half the picture is a wall of sand, and "Pushed it back!" |
+| Kite festival, `strip_festival` | Stay up from cut to cut, or come down and start again | Passing a string without a flip costs ribbons, and pots stand by the stands | Yes: "Kai po che! 2 in a row" above a cheering crowd |
+| Camel caravan, `strip_caravan` | Tap on every back in time, or take the road between the legs | A tap too late and the tune starts again on the sand | Yes: each camel rings the next note |
+| Falling bridge, `strip_bridge` | Ride the rope above or jump the holes, without losing speed | The bridge breaks right behind her | Yes: planks drop away at her heels |
+| Stepwell plunge, `strip_well` | How long to hold on over each step, and staying low in the tunnel | A jump in the tunnel hits the ceiling, and rocks wait on the landings | Yes: from bright walls into lamp light and out again |
+
+## U6 A reason to ride again
+
+| Moment, strip | Deciding | What could go wrong | Show a friend? |
+| :- | :- | :- | :- |
+| The story, `strip_story` | Nothing, it is seven seconds long and a tap ends it | Nothing | Yes: the kite tears loose, and at the lake it comes back |
+| Reaching a place, `strip_place` | Jump the rock in front of the gate, or go high over the roofs | A rock stands right at the gate | Yes: her golden kite is just ahead all the time |
+| Daily ride, `strip_ghost` | Follow the ghost, or try the other road this time | Three tries, then it is over until tomorrow | Yes: "beat this one today" |
+| Kabir, `strip_beat` | Shorten or stretch the jump so that it ends on the drum | Beside the beat it is only a landing | Yes, with sound |
+| Tara, `strip_hop` | Spend the second jump now, or keep it for the string or the rope ahead | It is gone until she lands | Yes: up once more out of the middle of a jump |
+| Dadi, `strip_smash` | Straight through the rock, or over it for a trick | Her flips are slow, so high points take courage | Yes: grandmother breaks a rock |
+
 ## What the strips changed
 
 | Strip | Problem | What was done |
@@ -64,3 +86,9 @@ The strips are replays of button presses in the real game (`strip_*.png` in `sho
 | `workshop` | Nine kites did not fit, and prizes looked like dead buttons | Five columns or three small rows. Prizes say "Win it in a duel" |
 
 Nothing is left open.
+| `strip_shortcut` (round 2) | The short cut could not be found any more in 160 rides | Every chase has its own even road now |
+| `strip_festival`, `strip_caravan` (round 2) | A pot vanished in front of the crowd, a rock behind a camel | A light edge around dangers, camels walk behind them |
+| `strip_place` (round 2) | The Blue Town was reached inside the stepwell | The big moment of a new place comes just before its gate |
+| `strip_beat` (round 2) | The ring under Kabir jumped to its largest size right after the beat | It closes in and stays small |
+
+Nothing is open.

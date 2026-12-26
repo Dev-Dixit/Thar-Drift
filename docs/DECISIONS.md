@@ -53,3 +53,16 @@ Where these disagree with decisions 1 to 23, these win.
 
 ### Old checks that were replaced
 39. **Riders no longer have percentages.** U6 asks for abilities instead, so "Kabir is faster than 1.0" can never be true again. The saves check now looks whether the chosen rider's ability still works after a restart, and `tests/test_again.gd` proves each ability against a rider who does not have it.
+
+### New choices
+40. **The rhythm of a long ride:** first big moment at 480 to 760 m, then one about every 950 m, never the same twice in a row, all six before one comes back. The storm and the bridge never come first: they want a warm rider. A duel sits between every second pair.
+41. **The big moment of a new place comes just before its gate.** The Blue Town arrives with its rooftops, so a place is something she rides through and not a line on a counter.
+42. **Mira has to land by herself at every place.** A new place counts the moment she passes its gate, also when she falls right behind it. The postcard waits until the ride is over, because nothing may cover a running game.
+43. **Calm ride has no places.** Nobody should earn the journey in a ride that cannot end.
+44. **The daily ride is always Mira without the workshop,** so the same track really is the same for everybody. A try counts from its start. A try that is given up still counts for the best one.
+45. **The last kite is the golden one.** It cannot be bought or won, only reached.
+46. **Further out it gets harder sooner:** full difficulty at 3,600 m instead of 6,000 m, more rocks and pots, wider ravines, a faster storm and bridge. With the big moments a skilled player came too far (5,193 m in the middle, the target is 4,500 m at most). The start did not change.
+47. **Every chase has its own piece of road.** With more obstacles the guard never found room for his short cut, and big moments scared him off after one second. The picture check found it: no strip of a short cut could be taken. Behind each post there is now an even road with a rope above it: ride high and he can do nothing.
+48. **Whoever comes down from a long flight right behind the guard is let through.** She could not have done anything else.
+49. **Rocks and pots have a thin light edge.** In front of the festival crowd a pot was just one more colour.
+50. **No new sound files for round 2 beyond the reed, bells and calls.** The sound budget of 12 MB is nearly used, so arriving at a place plays the gong and the crowd that are already there.

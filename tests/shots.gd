@@ -91,8 +91,7 @@ func _riding() -> void:
 		_until(func() -> bool: return game.run.rider.state == RiderSim.State.ROPE and game.run.rider.state_time > 0.6, 90.0)
 		await _save("rope")
 	if _mine("wall"):
-		await _ride(72, 1, 2, 0)
-		_until(func() -> bool: return game.run.rider.state == RiderSim.State.WALL and game.run.rider.state_time > 0.5, 120.0)
+		await _search(72, 1, 2, "wall_run", func() -> bool: return game.run.rider.state == RiderSim.State.WALL and game.run.rider.state_time > 0.5)
 		await _save("wall")
 	if _mine("awning"):
 		for s: int in 30:
@@ -107,8 +106,7 @@ func _riding() -> void:
 		_until(func() -> bool: return _over_ravine(), 120.0)
 		await _save("ravine")
 	if _mine("water"):
-		await _ride(77, 2, 1, 0)
-		_until(func() -> bool: return game.run.rider.on_water and game.run.rider.speed > 20.0, 120.0)
+		await _search(77, 2, 1, "channel", func() -> bool: return game.run.rider.on_water and game.run.rider.speed > 20.0)
 		_play(0.4, true)
 		await _save("water")
 	if _mine("glide"):
@@ -582,6 +580,21 @@ func _one(with_bot: bool) -> void:
 	game.tick(DT)
 
 
+## Rides one track after the other, with the right piece of road, until the moment comes.
+func _search(seed_value: int, region: int, time: int, piece: String, done: Callable) -> void:
+	for s: int in 12:
+		await _ride(seed_value + s, region, time, 0)
+		game.next_plan = PackedStringArray(["go_lip", piece, piece])
+		game._new_run(false)
+		for i: int in int(16.0 / DT):
+			if done.call():
+				return
+			if game.run.rider.state == RiderSim.State.CRASH:
+				break
+			_one(true)
+	print("SHOTS WARNING: moment not found, picture %d" % _index)
+
+
 func _until(done: Callable, seconds: float, with_bot: bool = true) -> void:
 	for i: int in int(seconds / DT):
 		if done.call():
@@ -589,7 +602,7 @@ func _until(done: Callable, seconds: float, with_bot: bool = true) -> void:
 		if game.run.rider.state == RiderSim.State.CRASH:
 			game.run.rider.recover()
 		_one(with_bot)
-	print("SHOTS WARNING: moment not found")
+	print("SHOTS WARNING: moment not found, picture %d" % _index)
 
 
 func _just_bounced() -> bool:

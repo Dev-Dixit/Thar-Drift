@@ -16,6 +16,12 @@
 - [x] **U3** Real risk, real reward: ribbons to spend, points at stake, three landings, guard habits
 - [x] **U4** Kite fights and duels
 
-Round 1 is complete: version 1.1.0, all 18 checks pass, both builds are in `release/`. The review of every new moment is in `docs/FUN_REVIEW.md`. Round 2 (U5 to U7) has not been started.
+Round 1 is complete: version 1.1.0. The review of every new moment is in `docs/FUN_REVIEW.md`.
 
-**Still missing:** the commits are not on GitHub yet. Every push to `claude/pensive-franklin-n0lr0k` is refused with 403, because the Claude GitHub App has no access to this repository. An owner has to install it at https://github.com/apps/claude/installations/select_target, then `git push -u origin claude/pensive-franklin-n0lr0k` finishes the round.
+## Upgrade round 2 (UPGRADE_SPEC.md)
+
+- [x] **U5** Big moments: rooftops, storm wall, kite festival, camel caravan, falling bridge, stepwell
+- [x] **U6** A reason to ride again: journey, daily ride with ghost, riders with abilities, new goals, "Only 60 m from the Blue Town"
+- [x] **U7** Sound and polish: drums in a chase, one note in slow motion, a theme for every big moment, crowd and calls, visual review
+
+Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release/`.

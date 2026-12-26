@@ -13,6 +13,7 @@ const ROUTE_EVERY: float = 400.0
 const STRETCH_LOW: float = 0.94
 const STRETCH_HIGH: float = 1.07
 const HAZARD_GAP: float = 36.0
+const LAND: PackedStringArray = ["wall", "water", "awning", "ravine"]
 const FULL_DIFFICULTY: float = 3600.0
 const REGION_BLEND: float = 160.0
 const KEEP_BEHIND: float = 160.0
@@ -37,6 +38,8 @@ var _rng_region: RandomNumberGenerator = RandomNumberGenerator.new()
 var _next_id: int = 1
 var _hazard_end: float = -1000.0
 var _last_piece: String = ""
+var _uses: Dictionary = {}
+var _show_land: bool = false
 var _next_post: float = 0.0
 ## Where the ground bends sharply on purpose, as start and end.
 var lips: PackedVector2Array = PackedVector2Array()
@@ -319,6 +322,7 @@ func _add_piece() -> void:
 	var piece: Dictionary = _choose_piece(start, region)
 	planned = planned or _moment != null
 	_last_piece = piece["name"]
+	_uses[_last_piece] = int(_uses.get(_last_piece, 0)) + 1
 	var stretch: float = _rng_shape.randf_range(STRETCH_LOW, 1.0 if planned else STRETCH_HIGH)
 	var length: int = roundi(float(piece["length"]) * stretch)
 	if _moment != null:
@@ -379,6 +383,15 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 	# What comes next must end about where the next big moment begins.
 	var space: float = _next_moment + 90.0 - start
 	var room: float = minf(route_room, space)
+	if start >= _duel_end and start > _next_post and room > 160.0 and space > 200.0:
+		return _by_name["guard_post"]
+	# Every stretch of open country begins with what only this landscape has:
+	# fort walls and markets, or the water of the gardens.
+	if _show_land:
+		_show_land = false
+		var own: Dictionary = _pick(start, region, "own", 0.0, route_room)
+		if not own.is_empty() and route_room - float(own["length"]) * STRETCH_HIGH > 45.0:
+			return own
 	if start < _duel_end:
 		var found: Dictionary = _pick(start, region, "duel", 2.0, room)
 		if not found.is_empty():
@@ -395,8 +408,6 @@ func _choose_piece(start: float, region: int) -> Dictionary:
 			_wave_length = _rng_shape.randf_range(480.0, 620.0)
 			return rest
 	var ready: float = 0.55 + 0.45 * clampf(start / 1800.0, 0.0, 1.0) + 0.4 * clampf((start - 1800.0) / 2000.0, 0.0, 1.0)
-	if start > _next_post and room > 160.0 and space > 200.0:
-		return _by_name["guard_post"]
 	var heat: float = lerpf(1.0, 3.0, smoothstep(0.1, 0.75, phase)) * ready
 	var next: Dictionary = _pick(start, region, "", heat, room)
 	if next.is_empty() and space < 270.0:
@@ -437,6 +448,7 @@ func _begin_moment(start: float) -> void:
 
 func _end_moment(start: float) -> void:
 	_moment.x1 = start
+	_show_land = true
 	# Every second one is followed by a duel, the others by open country that
 	# is just long enough for the next duel to come in time.
 	if _moment_count % 2 == 0:
@@ -445,7 +457,7 @@ func _end_moment(start: float) -> void:
 		var length: float = 0.0
 		for names: Array in _moments[_next_kind()]:
 			length += float(_by_name[names[0]]["length"])
-		_next_moment = clampf(_duel_due - length - 45.0, start + 190.0, start + 240.0)
+		_next_moment = clampf(_duel_due - length - 45.0, start + 220.0, start + 280.0)
 	# The road picks up again where the wave was, not from the bottom.
 	_wave_length = _rng_shape.randf_range(480.0, 620.0)
 	_wave_start = start - 0.35 * _wave_length
@@ -483,8 +495,12 @@ func _piece_weight(piece: Dictionary, start: float, region: int, group: String, 
 	var groups: String = piece.get("group", "")
 	if start < float(piece["min"]) or not regions.has(float(region)) or piece["name"] == _last_piece:
 		return 0.0
+	# What was not seen yet in this ride comes first.
+	var fresh: float = 1.0 / (1.0 + 2.0 * float(_uses.get(piece["name"], 0)))
 	if group == "calm":
 		return piece["weight"] if piece.has("calm") else 0.0
+	if group == "own":
+		return fresh if groups == "" and regions.size() < 3 and piece["items"].any(func(item: Dictionary) -> bool: return LAND.has(item["k"])) else 0.0
 	if groups != group or (piece.has("calm") and groups == "" and not piece.has("heat")):
 		return 0.0
 	if group != "route" and float(piece["length"]) * STRETCH_HIGH + 50.0 > room:
@@ -492,7 +508,7 @@ func _piece_weight(piece: Dictionary, start: float, region: int, group: String, 
 	if piece["name"] == "guard_post":
 		return 0.0
 	var off: float = float(piece.get("heat", 1.0)) - heat
-	return float(piece["weight"]) * exp(-off * off * 0.8)
+	return float(piece["weight"]) * exp(-off * off * 0.8) * fresh
 
 
 ## Integrates the slope keys into the height grid, one sample per metre.
@@ -654,8 +670,11 @@ func _add_item(item: Dictionary, start: float, stretch: float) -> void:
 			_new_element(Element.Kind.POST, at, at + 5.0)
 			# A chase needs its time before something bigger scares him off, and
 			# an even, empty road for his tricks.
-			_plan.append("guard_road")
-			_next_post = at + _rng_shape.randf_range(900.0, 1150.0)
+			if elements[-1].variant == ChaserSim.Habit.SHORTCUT:
+				_plan.append("guard_road")
+				_show_land = false
+			_next_moment = maxf(_next_moment, at + 200.0)
+			_next_post = at + _rng_shape.randf_range(1500.0, 2600.0)
 		"flowers":
 			_add_flowers(item["mode"], at, start)
 

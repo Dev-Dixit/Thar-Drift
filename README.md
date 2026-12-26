@@ -1,6 +1,6 @@
 # Thar Drift
 
-A one-touch sandboarding and kite-fighting game in the Thar desert. Mira is thrown off dunes, slides over ropes and rooftops, cuts rival kites and shakes off the palace guard, while the day turns to night. Version 1.1.0.
+A one-touch sandboarding and kite-fighting game in the Thar desert. Mira is thrown off dunes, slides over ropes and rooftops, cuts rival kites and shakes off the palace guard, while the day turns to night. Version 1.2.0.
 
 ![Golden evening by the fort](docs/images/fort.png)
 ![Riding the festival ropes](docs/images/rope.png)
@@ -24,6 +24,14 @@ Made with Godot 4.7.2. All art, sound and music is made by code in this repo.
 On a computer use the mouse, Space or the up arrow. Esc pauses and closes screens. **Calm ride** (the lotus) has no score, no guard, no rivals and no end.
 
 From 1,500 m a kite master comes along: cut his string three times in 25 seconds and his kite is yours. Points only count once you have landed.
+
+Six **big moments** change the rules for about half a minute: a run over the rooftops of a blue town, a storm wall that tricks push back, a kite festival, a camel caravan to hop along, a bridge that falls behind you, and a plunge down an old stepwell.
+
+**Journey:** a gust took the golden kite of Mira's grandfather. Follow it past eight places. Every place you reach gives you its postcard, and rides may start there.
+
+**Daily ride:** one track a day, the same for everybody, three tries. Your best try rides along as a ghost. It needs no connection.
+
+**Riders:** Mira cuts strings from further away, Kabir gets a burst for landing on the drum beat, Tara can jump once more in the air, Dadi rides through rocks but flips slowly.
 
 ## Install the APK on a phone
 
