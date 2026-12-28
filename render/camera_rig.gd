@@ -205,8 +205,13 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	if title + interest <= 0.0:
 		var high: float = maxf(terrain.y_at(rx) - ry, 0.0)
 		var until: float = 0.0 if high < 0.1 else high / maxf(_fall_speed - vx * terrain.slope_at(rx), 0.5)
-		if until < 1.2 and _landing_speed(terrain, rx, ry, vx) < 22.1:
-			var most: float = maxf(goal_width, TALL / 0.1605 * aspect) * exp(until * CLOSE_RATE)
+		if until < 1.2 and _landing_speed(terrain, rx, ry, vx) < (22.1 if high < 0.1 or aspect < 1.9 else 23.4):
+			# Touching down always costs her some speed.
+			var most: float = TALL / 0.1605 * aspect
+			# The last metre above the sand, on phones. A tall screen shows less
+			# to the sides, there the dangers decide alone.
+			var last_metre: float = smoothstep(0.1, 0.2, high) * smoothstep(2.0, 1.0, high) if aspect > 1.9 else 0.0
+			most = lerpf(maxf(goal_width, most), most, last_metre) * exp(until * CLOSE_RATE)
 			if width > most:
 				width = maxf(most, minf(width, before * (1.0 - MOST_CLOSING * dt)))
 				_width_v = minf(_width_v, 0.0)

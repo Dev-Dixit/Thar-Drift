@@ -24,7 +24,8 @@ height is measured by `tests/test_detail.gd`.
 **Round 4.** The last 3%, all right after flights and slowdowns.
 - Weak: the camera trailed behind while she slowed down, and only began to close in after touchdown. A first fix with a hard limit held the size but jumped by up to 27% in one frame, so it was thrown away.
 - Changed: the camera leads while she slows down and works out her landing speed while she is still falling.
-- Now: 16 to 20% for 99.99% of normal riding (one frame of 18054 is 15.7%), at most 2.5% closer per frame, and a check for both. The warning of 1.2 s is now also checked on 4:3 tablets and 21:9 phones; before, 4:3 only had 1.17 s.
+- The last frame outside was a glide with a rough landing. The camera now expects that touching down costs speed. On 4:3 that cut a warning to 0.98 s, the new check caught it, so tall screens keep their own rule.
+- Now: 16 to 20% for all 18054 frames of normal riding on a phone, at most 2.5% closer per frame, and a check for both. The warning of 1.2 s is now also checked on 4:3 tablets and 21:9 phones; before, 4:3 only had 1.17 s.
 
 ## D2 Riders with character
 
@@ -86,6 +87,8 @@ height is measured by `tests/test_detail.gd`.
 | Caught 1 | The camel sits on her scarf, she walks off and snaps back |
 | Caught 2 | The camel licks her face while the guard shouts |
 | Storm | Rolls past as a ball of sand, stands there as a statue, shakes it off |
+
+**Last look.** All 15 strips again in the finished version: every joke can be read without words, no two are alike, and nobody floats at the end. The walk on air at the ravine is the only thing against nature, on purpose.
 
 ## D5 Light and shadows
 
