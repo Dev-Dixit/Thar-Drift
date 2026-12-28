@@ -10,6 +10,7 @@ extends RefCounted
 
 const TAG_LAMP: int = 1
 const TAG_GLOW: int = 2
+const TAG_EDGE: int = 3
 const MITER: float = 1.7
 
 var tag: int = 0

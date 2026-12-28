@@ -48,6 +48,7 @@ func _init(config: Dictionary) -> void:
 		_material.set_shader_parameter(pair[0], pair[1])
 	_prop_material.shader = load("res://render/shaders/soft.gdshader")
 	_prop_material.set_shader_parameter("flat_tint", 1.0)
+	_prop_material.set_shader_parameter("sun", 0.45)
 	_strip.mesh = _strip_mesh
 	_strip.material = _material
 	for i: int in POOL:

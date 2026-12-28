@@ -72,3 +72,51 @@ height is measured by `tests/test_detail.gd`.
 | Caught 1 | The camel sits on her scarf, she walks off and snaps back |
 | Caught 2 | The camel licks her face while the guard shouts |
 | Storm | Rolls past as a ball of sand, stands there as a statue, shakes it off |
+
+## D5 Light and shadows
+
+**Before:** flat colours, no cast shadow except a small dark spot, and at night she, the rocks and the pause button sank into the blue.
+
+**Round 1.** Shadows on the sand in one draw, a sun side and a shade side on everything, rims, sunbeams.
+- Weak: shadows too thin to notice; she was too dark by day and too pale at night; the beams stood like the spokes of a wheel; the pause button was lost in the night sky; houses in the town looked like round towers.
+- Changed: deeper and darker shadows; her night colour is cool instead of grey; uneven beams that turn slowly; a fine cream edge around dark buttons; less roundness on walls; the light edge of a danger keeps its light in the dark.
+
+**Round 2.** Dawn, day, golden hour, dusk, night, rain, storm and town next to version 1.2.
+- Weak: the shadow of a tree began with a hard edge at the trunk; the bright line along the crest was the same on both sides of a dune.
+- Changed: the trunk's shadow starts soft and is thinner; only faces towards the sun get the bright line and the glitter.
+- Good: golden hour with beams through the trees, moonlit walls next to warm windows, the pool of light below a lantern in the rain.
+
+## D6 A living world
+
+**Before:** birds, and nothing else that knew she was there. The groove was a dark line painted on the sand.
+
+**Round 1.** Seventeen small living things, a real groove, single grains.
+- Weak: they noticed her when she was already past; most stood in front of a tree trunk; the washing line leaned like a falling fence on a slope; grains were one pixel wide and could not be seen; the eagle flew above the picture.
+- Changed: they wake about one second before she arrives, whatever her speed; nobody stands in front of a tree, a lantern or a house; posts stand upright; bigger grains; a lower eagle.
+
+**Round 2.** All seventeen again, in three pictures each (`shots/life_*.png`), and landings enlarged.
+- Weak: the splash of a landing flew off as one block; two herds of goats came one after the other; legs of the children looked like one stump.
+- Changed: every grain has its own forward speed; the order of the lists; feet further apart.
+- Good: the dog that races her at golden hour while a cat watches, the peacock that opens his fan, the pots that sway on the carrier's head.
+
+| Who | What they do when she comes |
+|---|---|
+| Goats | Jump aside with stiff legs, one after the other, then stare |
+| Dog | Races her, gives up, sits and wags |
+| Cat | Arches her back |
+| Lizard | Dashes along and dives into the sand |
+| Peacock | Opens his fan and lets it shiver |
+| Hen and chicks | Flutter off, the chicks hop behind |
+| Gerbils | Vanish into their holes, one looks again |
+| Beetle | Pushes his ball faster |
+| Butterflies | Fly up in all directions |
+| Fireflies | Spread out (night only) |
+| Tumbleweed | Hops with the wind |
+| Eagle | Circles, his shadow crosses the sand |
+| Children | Wave with both arms, jump, run along |
+| Water carrier | Stops, holds her three pots, they sway |
+| Tea seller | Raises his cup |
+| Washing | Is pulled along by her wind |
+| Heron | Flies up |
+
+Camels of a caravan turn their heads as well. Grass, flags and lamps bend when she rushes by.

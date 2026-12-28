@@ -51,6 +51,7 @@ func _all() -> void:
 	await _shapes()
 	await _moments()
 	await _falls()
+	await _life()
 	await _cast()
 	print("SHOTS %d saved" % _count)
 	if game != null:
@@ -391,6 +392,32 @@ func _cast() -> void:
 
 
 ## Every reason for a fall and every variation of it, eight frames each.
+## Every small living thing: calm, noticing her, and a moment later.
+func _life() -> void:
+	for kind: String in ["goats", "dog", "cat", "lizard", "peacock", "hens", "gerbils", "beetle", "butterflies", "fireflies", "tumbleweed", "eagle", "children", "carrier", "tea", "washing", "heron"]:
+		if not _mine("life_" + kind):
+			continue
+		var night: bool = kind == "fireflies"
+		await _ride(31, 0 if kind != "heron" else 2, 4 if night else 1, 0)
+		game.view.life.wanted = kind
+		game.view.life.forget()
+		var sheet: Image = Image.create_empty(1650, 460, false, Image.FORMAT_RGB8)
+		for k: int in 3:
+			var when: float = 0.42 * float(k)
+			if k == 0:
+				_until(func() -> bool: return game.view.life.awake(0.0).x > game.view.camera.left() + 3.5 and game.run.rider.is_grounded(), 25.0)
+			else:
+				_play(0.42, true)
+			var at: Vector2 = game.view.life.awake(when) - Vector2(0, 1.2)
+			var image: Image = await _capture()
+			var unit: float = float(image.get_width()) / game.view.camera.shown_width()
+			var p: Vector2 = (at - Vector2(game.view.camera.left(), game.view.camera.top())) * unit
+			image.convert(Image.FORMAT_RGB8)
+			sheet.blit_rect(image, Rect2i(clampi(int(p.x) - 300, 0, 1050), clampi(int(p.y) - 250, 0, 260), 545, 460), Vector2i(550 * k, 0))
+		sheet.save_png(ProjectSettings.globalize_path(out + "life_" + kind + ".png"))
+		_count += 1
+
+
 func _falls() -> void:
 	for v: int in 3:
 		await _fall("fall_landing_%d" % (v + 1), RiderSim.Fall.LANDING, v, ["go_drop", "lip_leap"], -1, [1, 2, 0][v])

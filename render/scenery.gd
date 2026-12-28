@@ -309,7 +309,7 @@ static func camel(variant: int) -> ArrayMesh:
 	return s.build()
 
 
-static func pose_camel(p: Puppet, phase: float, dip: float, bell: float) -> void:
+static func pose_camel(p: Puppet, phase: float, dip: float, bell: float, look: float = 0.0) -> void:
 	var bob: float = 0.05 * sin(phase * 2.0)
 	var hips: float = -1.36 + bob + dip
 	var rock: float = 0.025 * cos(phase)
@@ -318,7 +318,7 @@ static func pose_camel(p: Puppet, phase: float, dip: float, bell: float) -> void
 	var chest: Vector2 = Vector2(1.0, hips - 0.1)
 	var nod: float = 0.06 * sin(phase + 0.7) + dip * 0.5
 	p.set_bone(NECK, chest, nod)
-	p.set_bone(HEAD, chest + Vector2(1.0, -1.12).rotated(nod), nod + 0.05 * sin(phase * 2.0))
+	p.set_bone(HEAD, chest + Vector2(1.0, -1.12).rotated(nod), nod + 0.05 * sin(phase * 2.0) + look)
 	p.set_bone(BELL, chest + Vector2(0.62, 0.05).rotated(nod), bell)
 	for k: int in 4:
 		var front: bool = k % 2 == 1

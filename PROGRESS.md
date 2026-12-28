@@ -33,8 +33,8 @@ Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release
 - [x] **D2** Riders with character and faces
 - [x] **D3** Movement with weight
 - [x] **D4** Funny, believable falls
-- [ ] **D5** Light and shadows
-- [ ] **D6** A living world
+- [x] **D5** Light and shadows
+- [x] **D6** A living world
 - [ ] **D7** Sound that is not synthetic, version 1.3.0
 
 Before pictures of 1.2.0 are taken with the same `tools/shots.sh` from commit `26f5158`.

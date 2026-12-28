@@ -51,6 +51,7 @@ func _init(quad: ArrayMesh) -> void:
 	_hazy.set_shader_parameter("haze", 0.40)
 	_far.set_shader_parameter("haze", 0.12)
 	_town.set_shader_parameter("haze", 0.17)
+	_town.set_shader_parameter("sun", 0.55)
 	_flat.set_shader_parameter("flat_tint", 1.0)
 	_flat.set_shader_parameter("haze", 0.20)
 	for v: int in 3:
@@ -313,7 +314,9 @@ func _walk(dt: float, run: RunSim, left: float, right: float) -> void:
 		var phase: float = maxf(e.clock, 0.0) * 4.6 + float(e.variant) * 1.9
 		_herd[i].position = Vector2(x, run.terrain.y_at(x))
 		_herd[i].rotation = atan(run.terrain.slope_at(x)) * 0.75
-		Scenery.pose_camel(_herd[i], phase, dip, ring + 0.14 * sin(phase * 1.1))
+		# He turns his head after her as she comes by.
+		var near: float = clampf(1.0 - absf(x - run.rider.x) / 12.0, 0.0, 1.0)
+		Scenery.pose_camel(_herd[i], phase, dip, ring + 0.14 * sin(phase * 1.1), -0.75 * near * near)
 		_herd[i].push()
 
 

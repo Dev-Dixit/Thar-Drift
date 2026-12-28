@@ -14,6 +14,9 @@ uniform vec4 mist : source_color = vec4(1.0);
 varying float v_turn;
 varying float v_low;
 varying float v_edge;
+varying float v_slope;
+// Hot air over the sand at midday.
+global uniform float g_heat;
 
 const float CREST = 0.66;
 
@@ -39,6 +42,8 @@ void vertex() {
 	float h = height(x);
 	float slope = (height(x + 0.05) - h) / 0.05;
 	v_turn = turn_at(x);
+	v_slope = slope;
+	h += g_heat * px * 1.5 * sin(x * 5.0 + g_time * 6.0) * sin(x * 1.3 - g_time * 2.2);
 	v_low = max(VERTEX.y, 0.0) * depth;
 	v_edge = VERTEX.y < -0.5 ? 0.0 : 1.0;
 	float y = -h + v_low;
@@ -57,6 +62,9 @@ void fragment() {
 	float down = clamp(v_low / (size * 1.5), 0.0, 1.0);
 	vec3 c = mix(color.rgb, shade_color.rgb, lee * 0.75 * (1.0 - down * 0.7));
 	c = mix(c, mist.rgb, smoothstep(0.1, 1.5, v_low / size) * mist.a);
+	// The low sun, or the moon, draws a thin bright line along the crest.
+	float face = clamp(0.55 - v_slope * g_sun.x * 1.6, 0.0, 1.0);
+	c = mix(c, g_rim.rgb, (0.55 * exp(-v_low * 9.0) + 0.13 * exp(-v_low * 1.6)) * face * g_sun.z);
 	float n = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	COLOR = vec4(c + (n - 0.5) / 160.0, v_edge);
 }

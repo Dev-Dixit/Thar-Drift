@@ -41,6 +41,11 @@ static func box(color: Color, radius: float, padding: float = 0.0) -> StyleBoxFl
 	b.corner_detail = 10
 	b.anti_aliasing_size = 1.2
 	b.set_content_margin_all(padding)
+	if color.a > 0.5 and color.get_luminance() < 0.12:
+		# Dark buttons keep a fine light edge, or the night sky swallows them.
+		b.set_border_width_all(2)
+		b.border_color = Color(CREAM, 0.26)
+		b.border_blend = true
 	return b
 
 

@@ -118,6 +118,12 @@ func update(dt: float, chaser: ChaserSim, alpha: float, terrain: Terrain, target
 	_throw(dt, chaser, seat, target)
 
 
+func cast(shadows: Shadows) -> void:
+	for i: int in 2:
+		if _puppets[i].visible:
+			shadows.standing(_puppets[i].position.x, 2.4, 2.8, Shadows.Look.BLOB)
+
+
 func _visit(dt: float, terrain: Terrain) -> void:
 	if _guest_at > 1.0e8:
 		_guest_at = guest_x - 7.0

@@ -24,6 +24,7 @@ func _init() -> void:
 	for m: ShaderMaterial in [_soft, _wall_soft, _gap_soft]:
 		m.shader = soft
 	_wall_soft.set_shader_parameter("haze", 0.22)
+	_wall_soft.set_shader_parameter("sun", 0.5)
 	_gap_soft.set_shader_parameter("flat_tint", 1.0)
 	_water.shader = load("res://render/shaders/water.gdshader")
 	for v: int in 4:
@@ -150,6 +151,36 @@ func update(terrain: Terrain, left: float, right: float, sag: float, dt: float =
 		_active[e.id] = [e, node]
 		_show(terrain, e, node)
 		return
+
+
+## Shadows of the things she can meet, and the glow of town windows.
+func cast(shadows: Shadows, lamp: float) -> void:
+	for id: int in _active:
+		var entry: Array = _active[id]
+		var e: Element = entry[0]
+		if e.broken:
+			continue
+		var middle: float = (e.x0 + e.x1) * 0.5
+		match e.kind:
+			Element.Kind.ROCK:
+				shadows.standing(middle, e.x1 - e.x0, e.h * 0.8, Shadows.Look.BLOB, 1.1)
+			Element.Kind.POT:
+				shadows.standing(middle, 1.0, 1.0, Shadows.Look.BLOB, 1.1)
+			Element.Kind.CART:
+				shadows.standing(middle, 3.0, 1.2, Shadows.Look.BLOB, 1.1)
+			Element.Kind.BEAM:
+				shadows.standing(middle, 2.4, 2.6, Shadows.Look.ARCH, 0.9)
+			Element.Kind.POST:
+				shadows.standing(e.x0, 3.2, 3.4, Shadows.Look.WALL)
+				shadows.standing(e.x0 + 4.2, 2.4, 1.6, Shadows.Look.BLOB)
+				shadows.pool(e.x0 + 0.5, 5.0, Color(1.0, 0.66, 0.30, 0.35 * lamp))
+			Element.Kind.AWNING:
+				shadows.flying(middle, 1.0, e.x1 - e.x0, 0.6, 1.2)
+			Element.Kind.ROOF, Element.Kind.WALL:
+				# Windows of a row of houses, one pool every few metres.
+				var n: int = clampi(int((e.x1 - e.x0) / 9.0), 1, 5)
+				for k: int in n:
+					shadows.pool(lerpf(e.x0, e.x1, (float(k) + 0.5) / float(n)), 5.0, Color(1.0, 0.66, 0.30, 0.30 * lamp))
 
 
 func _show(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:

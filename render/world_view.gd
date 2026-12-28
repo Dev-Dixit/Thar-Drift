@@ -39,10 +39,21 @@ var _sky: MeshInstance2D = MeshInstance2D.new()
 var _sky_material: ShaderMaterial = ShaderMaterial.new()
 var _layers: Array[DuneLayer] = []
 var _world: Node2D = Node2D.new()
+var _shadows: Shadows = Shadows.new()
+var _sun_up: float = 0.8
+var _sun_power: float = 1.0
+var _rim_light: float = 0.5
+var _side_light: float = 0.8
 var _ground: GroundView = GroundView.new()
 var _elements: ElementView = ElementView.new()
 var _roadside: Roadside = Roadside.new()
 var _flock: Flock = Flock.new()
+var life: Life = Life.new()
+## The one wind: kite, cloth, hair, grass, flags and dust all read this.
+var breeze: float = 0.4
+var _grains: Puffs = Puffs.new(11.0, 0.9, 0.8, 1.0, 1.0)
+var _slide: float = 0.0
+var _pebble: float = 0.0
 var _chaser: ChaserView = ChaserView.new()
 var _rivals: RivalView = RivalView.new()
 var _foreground: Foreground = Foreground.new()
@@ -93,8 +104,9 @@ func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 	_beat.mesh = _ring.mesh
 	_beat.material = _ring.material
 	_beat.visible = false
-	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _moments.camels, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, fall, _bits, _moments.roof]:
+	for node: Node2D in [_roadside, life, _moments.back, journey, journey.gate, _moments.camels, _elements, _rivals.towers, _halo, _ground, _shadows, _moments.deck, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _beat, _dust, _grains, ghost, kite_view, rider_view, fall, _bits, _moments.roof]:
 		_world.add_child(node)
+	life.roadside = _roadside
 	fall.sand.connect(_burst)
 	fall.bits.connect(_scatter)
 	add_child(_weather.sand)
@@ -166,6 +178,7 @@ func show_run(next: RunSim, title: float) -> void:
 	_elements.forget()
 	_roadside.forget()
 	_flock.forget()
+	life.forget()
 	_chaser.forget()
 	_rivals.forget(run)
 	_foreground.forget()
@@ -174,17 +187,20 @@ func show_run(next: RunSim, title: float) -> void:
 	ghost.forget()
 	fall.forget()
 	fall.terrain = run.terrain
+	_shadows.terrain = run.terrain
 	rider_view.terrain = run.terrain
 	rider_view.fall = fall
 	_ring_time = 99.0
 	camera.duel_y = 1.0e9
 	_dust.clear()
 	_bits.clear()
+	_grains.clear()
 	for layer: DuneLayer in _layers:
 		layer.forget()
 	_ground.update(run.terrain, camera.left(), camera.right() + 60.0, true)
 	for i: int in 8:
 		_roadside.update(run.terrain, camera.left())
+		life.update(0.0, run.terrain, run.rider, Vector2(run.rider.x, run.rider.y), camera.left(), camera.right(), palette.lamp)
 		_elements.update(run.terrain, camera.left(), camera.right(), run.tuning.rope_sag)
 	_flower_keys = PackedInt32Array([-1])
 	kite_view.snap(Vector2(run.rider.x, run.rider.y))
@@ -196,6 +212,7 @@ func update(dt: float, alpha: float) -> void:
 	_frame += 1
 	_time += dt
 	RenderingServer.global_shader_parameter_set("g_time", _time)
+	_blow()
 	var rider: RiderSim = run.rider
 	var at: Vector2 = Vector2(lerpf(rider.prev_x, rider.x, alpha), lerpf(rider.prev_y, rider.y, alpha))
 	var angle: float = lerp_angle(rider.prev_angle, rider.angle, alpha)
@@ -223,6 +240,9 @@ func update(dt: float, alpha: float) -> void:
 	_ground.update(run.terrain, left, right, false)
 	_elements.update(run.terrain, left, right, run.tuning.rope_sag, dt)
 	_roadside.update(run.terrain, left)
+	RenderingServer.global_shader_parameter_set("g_pass", Vector4(_world.position.x + at.x * unit, _world.position.y + (at.y - 1.0) * unit, unit, clampf((rider.vx - 4.0) / 14.0, 0.0, 1.4)))
+	life.breeze = breeze
+	life.update(dt, run.terrain, rider, at, left, right, palette.lamp)
 	_flock.update(dt, run.terrain, at, palette.colors[Palette.NEAR])
 	_chaser.guest_x = fall.camel_x if fall.active else 1.0e9
 	_chaser.guest_reach = fall.camel_reach
@@ -265,15 +285,53 @@ func update(dt: float, alpha: float) -> void:
 		if fall.camel_x < 1.0e8:
 			# Out of the way of the camel and its angry rider.
 			holder.x += 5.6
-	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
+	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, breeze)
+	_light(at, rider)
 	_halo.position = at + Vector2(0, -0.9)
 	_trail(dt, rider, at)
 	_dust.set_unit(unit)
 	_bits.set_unit(unit)
+	_grains.set_unit(unit)
 	_weather.update(dt, screen, run.ambience, rider, _shift, palette.colors, reduced_motion)
 	_sky.scale = screen
 	_sky_material.set_shader_parameter("aspect", camera.aspect)
 	_sky_material.set_shader_parameter("flash", _weather.flash * _weather.flash)
+
+
+## Gusts come and go, the same ones for everything that hangs or flies.
+func _blow() -> void:
+	var gust: float = 0.5 + 0.32 * sin(_time * 0.53) + 0.18 * sin(_time * 1.37 + 0.8)
+	var a: Ambience = run.ambience
+	breeze = clampf((0.22 + 0.78 * a.wind + 0.4 * a.storm) * (0.55 + 0.9 * gust), 0.0, 1.5)
+	rider_view.breeze = breeze
+	RenderingServer.global_shader_parameter_set("g_wind", breeze)
+
+
+## Shadows, pools of light and the direction of the sun or moon. Lightning
+## stands above everything for a moment and throws one hard shadow.
+func _light(at: Vector2, rider: RiderSim) -> void:
+	var bolt: float = smoothstep(0.55, 0.8, _weather.flash)
+	_shadows.light(lerpf(_sun_up, 0.9, bolt), lerpf(0.74 * _sun_power, 0.95, bolt), bolt)
+	_shadows.start()
+	var lamp: float = clampf(palette.lamp, 0.0, 1.0)
+	if fall.active:
+		var hip: Vector2 = fall.p[FallBody.Joint.HIP]
+		_shadows.flying(hip.x, run.terrain.y_at(hip.x) - hip.y - 0.7, 1.2, 0.8, 1.1)
+		var board: Vector2 = (fall.p[FallBody.Joint.TAIL] + fall.p[FallBody.Joint.NOSE]) * 0.5
+		_shadows.flying(board.x, run.terrain.y_at(board.x) - board.y, 1.6, 0.1, 0.8)
+	else:
+		_shadows.flying(at.x, run.terrain.y_at(at.x) - at.y, 1.9, 1.3 if rider.state != RiderSim.State.SIT else 0.8, 1.2)
+	var kite: Vector2 = kite_view.kite_at
+	_shadows.flying(kite.x, run.terrain.y_at(kite.x) - kite.y, 1.0, 0.5, 1.0)
+	_elements.cast(_shadows, lamp)
+	_roadside.cast(_shadows, lamp)
+	_chaser.cast(_shadows)
+	_flock.cast(_shadows, run.terrain)
+	life.cast(_shadows)
+	_shadows.finish()
+	rider_view.puppet.set_warm(clampf(_roadside.lamp_at(at.x) * lamp * 1.3, 0.0, 1.0))
+	var way: Vector2 = Vector2(cos(_sun_up), -sin(_sun_up)).lerp(Vector2(-0.35, -0.94), bolt)
+	RenderingServer.global_shader_parameter_set("g_sun", Vector4(way.x, way.y, lerpf(_rim_light, 1.3, bolt), lerpf(_side_light, 1.2, bolt)))
 
 
 func _place_layers(dt: float, screen: Vector2) -> void:
@@ -328,7 +386,6 @@ func _paint(now: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_haze", Vector4(tones[3].r, tones[3].g, tones[3].b, 1.0))
 	RenderingServer.global_shader_parameter_set("g_rider", Vector4(rider.r, rider.g, rider.b, palette.lift))
 	RenderingServer.global_shader_parameter_set("g_lamp", clampf(palette.lamp + 0.5 * a.storm, 0.0, 1.0))
-	RenderingServer.global_shader_parameter_set("g_wind", 0.25 + 0.75 * a.wind)
 	_halo.modulate.a = clampf(palette.lift * 4.0, 0.0, 1.0)
 	_sky_material.set_shader_parameter("top", c[Palette.TOP])
 	_sky_material.set_shader_parameter("horizon", horizon)
@@ -336,7 +393,22 @@ func _paint(now: bool) -> void:
 	_sky_material.set_shader_parameter("stars", palette.stars)
 	_sky_material.set_shader_parameter("cover", clampf(a.rain * 0.8 + a.storm * 0.4, 0.0, 0.9))
 	var up: float = (a.day_time - 0.215) / 0.61
-	_sky_material.set_shader_parameter("sun_at", Vector2(0.86 - 0.30 * up, 0.60 - 0.42 * sin(clampf(up, -0.2, 1.2) * PI)))
+	var sun_at: Vector2 = Vector2(0.86 - 0.30 * up, 0.60 - 0.42 * sin(clampf(up, -0.2, 1.2) * PI))
+	_sky_material.set_shader_parameter("sun_at", sun_at)
+	# By day the sun, at night the moon. Low light is long, warm and strong.
+	var high: float = sin(clampf(up, 0.0, 1.0) * PI)
+	var clear: float = (1.0 - 0.75 * a.rain) * (1.0 - 0.6 * a.storm)
+	var moon: float = palette.stars * 0.9
+	var day: float = smoothstep(-0.03, 0.08, up) * smoothstep(1.03, 0.92, up)
+	_sun_up = lerpf(lerpf(0.42, 1.18, high), 0.80, clampf(moon, 0.0, 1.0))
+	_sun_power = maxf(day, moon * 0.75) * clear
+	_rim_light = maxf(day * lerpf(1.0, 0.42, high), moon * 0.85) * clear
+	_side_light = lerpf(0.35, 1.0, _sun_power)
+	var sun: Color = c[Palette.SUN]
+	RenderingServer.global_shader_parameter_set("g_rim", Vector4(sun.r, sun.g, sun.b, 0.75 * day * clear))
+	RenderingServer.global_shader_parameter_set("g_heat", smoothstep(0.75, 1.0, high) * day * clear)
+	_weather.sun_at = sun_at
+	_weather.beams = 0.36 * day * (1.0 - high * high) * (1.0 - a.rain) + 0.25 * a.storm * day
 	var night: float = fposmod(a.day_time - 0.80, 1.0) / 0.42
 	_sky_material.set_shader_parameter("moon_at", Vector2(0.80 - 0.16 * night, 0.52 - 0.36 * sin(clampf(night, 0.0, 1.0) * PI)))
 
@@ -429,6 +501,8 @@ func _react(at: Vector2) -> void:
 					rider_view.feel(RiderView.Mood.SCARED, 0.7)
 				rider_view.landed(value)
 				camera.landing(value)
+				_ground.dent(at.x, value)
+				_splash(at, value)
 				_burst(at, int(clampf(value * 1.3, 4.0, 24.0)), clampf(value * 0.35, 1.5, 6.0))
 			SimEvents.Type.JUMP:
 				rider_view.hopped()
@@ -529,10 +603,56 @@ func _burst(at: Vector2, amount: int, power: float) -> void:
 		_dust.emit(_time, at + Vector2(side * 0.5, -0.05), Vector2(side * power + run.rider.vx * 0.35, -_rng.randf_range(0.2, 1.0) * power), _rng.randf_range(0.14, 0.42), _rng.randf_range(0.5, 1.1), Color(_dust_color, 0.55))
 
 
+## Single grains thrown out of the hole she lands in, forwards more than back.
+func _splash(at: Vector2, hard: float) -> void:
+	for k: int in int(clampf(hard * 3.0, 6.0, 44.0)):
+		var way: float = _rng.randf_range(-2.7, -0.45)
+		var push: float = _rng.randf_range(0.25, 1.0) * clampf(hard * 0.55, 2.0, 8.0)
+		_grains.emit(_time, at + Vector2(_rng.randf_range(-0.7, 0.7), -0.03), Vector2.from_angle(way) * push + Vector2(run.rider.vx * _rng.randf_range(0.1, 0.85), 0), _rng.randf_range(0.028, 0.075), _rng.randf_range(0.5, 1.0), _grain_color())
+
+
+func _grain_color() -> Color:
+	return _dust_color.darkened(_rng.randf_range(0.0, 0.32))
+
+
+## Steep sand does not hold: small slides run down behind her.
+func _slides(dt: float, rider: RiderSim, at: Vector2) -> void:
+	var slope: float = run.terrain.slope_at(at.x - 2.0)
+	var steep: float = clampf((absf(slope) - 0.28) * 2.6, 0.0, 1.0) * clampf(rider.speed / 12.0, 0.0, 1.0)
+	_slide += dt * steep * 46.0
+	while _slide >= 1.0:
+		_slide -= 1.0
+		var x: float = at.x - _rng.randf_range(0.8, 7.0)
+		if run.terrain.ravine_at(x) != null:
+			continue
+		var s: float = run.terrain.slope_at(x)
+		var down: Vector2 = Vector2(1.0, s).normalized() * signf(s) * _rng.randf_range(1.2, 4.2)
+		var root: Vector2 = Vector2(x, run.terrain.y_at(x) - 0.03)
+		if _rng.randf() < 0.3:
+			_dust.emit(_time, root, down * 0.8 + Vector2(0, -0.2), _rng.randf_range(0.08, 0.20), 0.7, Color(_dust_color, 0.45))
+		else:
+			_grains.emit(_time, root, down + Vector2(0, -0.9), _rng.randf_range(0.022, 0.055), 0.42, _grain_color())
+
+
+## The wind lifts a veil of sand off the crests far from her.
+func _smoke(dt: float) -> void:
+	_pebble += dt * (2.0 + 16.0 * breeze)
+	while _pebble >= 1.0:
+		_pebble -= 1.0
+		var x: float = _rng.randf_range(camera.left(), camera.right())
+		if run.terrain.slope_at(x - 1.5) > -0.12 or run.terrain.slope_at(x + 1.5) < 0.05 or run.terrain.ravine_at(x) != null:
+			continue
+		_dust.emit(_time, Vector2(x, run.terrain.y_at(x) - 0.06), Vector2(-2.0 - 5.0 * breeze, -0.7), _rng.randf_range(0.10, 0.26), 1.1, Color(_dust_color, 0.34))
+
+
 func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
+	_smoke(dt)
 	if rider.state != RiderSim.State.GROUND and rider.state != RiderSim.State.WALL and not (rider.state == RiderSim.State.CRASH and absf(rider.vx) > 1.0):
 		return
-	_spray += dt * clampf((rider.speed - 5.0) * 2.8, 0.0, 84.0)
+	_slides(dt, rider, at)
+	# She throws more sand the faster she is and the more the ground turns.
+	var turn: float = clampf(absf(run.terrain.slope_at(at.x + 0.8) - run.terrain.slope_at(at.x - 0.8)) * 5.0, 0.0, 1.0)
+	_spray += dt * clampf((rider.speed - 5.0) * (2.8 + 2.2 * turn), 0.0, 125.0)
 	var tail: Vector2 = Vector2(-0.8, 0.0).rotated(rider.angle)
 	while _spray >= 1.0:
 		_spray -= 1.0
@@ -540,8 +660,11 @@ func _trail(dt: float, rider: RiderSim, at: Vector2) -> void:
 		if rider.on_water:
 			_bits.emit(_time, at + tail * _rng.randf_range(-0.4, 1.0), Vector2(rider.vx * _rng.randf_range(0.3, 0.8), rider.vy * 0.5 - 2.0 - 5.0 * lift), _rng.randf_range(0.035, 0.085), 0.5, Color(0.80, 0.94, 0.92, 0.9))
 			continue
-		var power: float = 0.4 + rider.speed * 0.06
-		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.09 + 0.24 * lift, 0.40 + (0.65 + 0.9 * clampf((rider.speed - 18.0) / 14.0, 0.0, 1.0)) * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
+		var power: float = (0.4 + rider.speed * 0.06) * (1.0 + 0.8 * turn)
+		if _rng.randf() < 0.6:
+			_grains.emit(_time, at + tail * _rng.randf_range(0.3, 1.1) + Vector2(0, -0.03), Vector2(rider.vx * _rng.randf_range(0.25, 0.75), rider.vy * 0.4 - power * (0.6 + 2.0 * lift)), _rng.randf_range(0.022, 0.062), 0.35 + 0.5 * lift, _grain_color())
+			continue
+		_dust.emit(_time, at + tail + Vector2(0, -0.04), Vector2(rider.vx * _rng.randf_range(0.10, 0.40), rider.vy * 0.25 - power * lift * 1.7), 0.12 + 0.30 * lift, 0.40 + (0.65 + 0.9 * clampf((rider.speed - 18.0) / 14.0, 0.0, 1.0)) * lift, Color(_dust_color, 0.30 + 0.25 * (1.0 - lift)))
 
 
 func has_thunder() -> bool:
@@ -553,6 +676,7 @@ func warm_up() -> void:
 	for i: int in 3:
 		_dust.emit(_time, Vector2(camera.x, camera.y), Vector2.ZERO, 0.2, 0.2, Color.WHITE)
 		_bits.emit(_time, Vector2(camera.x, camera.y), Vector2.ZERO, 0.2, 0.2, Color.WHITE)
+	_grains.emit(_time, Vector2(camera.x, camera.y), Vector2.ZERO, 0.2, 0.2, Color.WHITE)
 	_flowers.multimesh.visible_instance_count = 1
 	for node: MeshInstance2D in [_weather.back, _weather.front, _weather.sand, _weather.rain]:
 		node.visible = true

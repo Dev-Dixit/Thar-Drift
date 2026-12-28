@@ -57,6 +57,8 @@ var _cloth_speed: PackedFloat32Array = PackedFloat32Array([0, 0, 0])
 var _load_angle: float = 0.0
 var _load_speed: float = 0.0
 var _panel_angle: Vector2 = Vector2(1.4, 1.4)
+## The wind of the world, blowing against her.
+var breeze: float = 0.4
 var _clock: float = 0.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 # Things that travel through the body a moment later.
@@ -554,8 +556,10 @@ func _foot(bone: int, knee: int, foot: int, deck: float, tail: Vector2, nose: Ve
 func _swing(dt: float, moving: Vector2, speed: float, back: float, hip: Vector2, neck: Vector2, nod: float, lean: float) -> void:
 	var h: float = minf(dt, 0.033)
 	var lively: float = clampf(speed / 20.0, 0.10, 1.0)
-	var heavy: Vector2 = Vector2(-moving.x * (0.13 if kind == "braid" else 0.055) - 0.12, 1.0 - moving.y * 0.07 - (0.035 * absf(moving.x) if kind == "braid" else 0.0))
-	var light: Vector2 = Vector2(-moving.x * (0.085 if kind == "braid" else 0.16) - 0.35, 0.85 - moving.y * 0.09)
+	var air: float = 0.25 + 0.75 * breeze
+	lively = maxf(lively, 0.6 * breeze)
+	var heavy: Vector2 = Vector2(-moving.x * (0.13 if kind == "braid" else 0.055) - 0.20 * air, 1.0 - moving.y * 0.07 - (0.035 * absf(moving.x) if kind == "braid" else 0.0))
+	var light: Vector2 = Vector2(-moving.x * (0.085 if kind == "braid" else 0.16) - 0.60 * air, 0.85 - moving.y * 0.09)
 	var rest: float = heavy.angle()
 	for k: int in 4:
 		var wave: float = 0.13 * sin(_clock * 9.0 - float(k) * 1.1) * lively

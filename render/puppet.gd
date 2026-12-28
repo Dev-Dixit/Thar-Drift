@@ -28,6 +28,15 @@ func push() -> void:
 	_material.set_shader_parameter("bones", bones)
 
 
+## 0 to 1: how close the next lamp is at night.
+func set_warm(value: float) -> void:
+	_material.set_shader_parameter("warm", value)
+
+
+func set_lift(value: float) -> void:
+	_material.set_shader_parameter("use_lift", value)
+
+
 func set_fade(value: float) -> void:
 	_material.set_shader_parameter("fade", value)
 

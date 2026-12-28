@@ -14,6 +14,9 @@ var rush: MeshInstance2D = MeshInstance2D.new()
 var flash: float = 0.0
 ## True only in the frame in which lightning starts.
 var struck: bool = false
+## Strength of the sunbeams and where the sun stands, set by the world.
+var beams: float = 0.0
+var sun_at: Vector2 = Vector2.ZERO
 var _rush: float = 0.0
 var _flash_wait: float = 6.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -71,7 +74,11 @@ func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shi
 		var m: ShaderMaterial = node.material
 		node.scale = screen
 		var strength: float = ambience.storm * (0.46 if node == back else 0.16) + ambience.wind * (0.05 if node == back else 0.0)
-		node.visible = strength > 0.004
+		var rays: float = beams if node == back else 0.0
+		node.visible = strength > 0.004 or rays > 0.01
+		m.set_shader_parameter("beams", rays)
+		m.set_shader_parameter("sun_at", sun_at)
+		m.set_shader_parameter("beam_color", colors[Palette.SUN])
 		m.set_shader_parameter("strength", strength)
 		m.set_shader_parameter("color", dust)
 		m.set_shader_parameter("aspect", aspect)

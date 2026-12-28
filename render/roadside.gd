@@ -13,6 +13,7 @@ const KINDS: Array[Array] = [
 
 var _nodes: Array[MeshInstance2D] = []
 var _slots: PackedInt32Array = PackedInt32Array()
+var _kinds: PackedStringArray = PackedStringArray()
 var _library: Dictionary = {}
 var _soft: ShaderMaterial = ShaderMaterial.new()
 
@@ -34,6 +35,7 @@ func _init() -> void:
 		node.material = _soft
 		_nodes.append(node)
 		_slots.append(-999999)
+		_kinds.append("")
 		add_child(node)
 
 
@@ -52,6 +54,52 @@ func update(terrain: Terrain, left: float) -> void:
 		return
 
 
+## Everything that stands here throws a shadow, and every lamp lights the sand.
+func cast(shadows: Shadows, lamp: float) -> void:
+	for i: int in POOL:
+		var node: MeshInstance2D = _nodes[i]
+		if not node.visible or _slots[i] == -999999:
+			continue
+		var x: float = node.position.x
+		match _kinds[i].left(4):
+			"khej":
+				shadows.standing(x, 0.7, 5.6, Shadows.Look.TREE)
+			"shru":
+				shadows.standing(x, 1.1, 0.9, Shadows.Look.BLOB, 0.8)
+			"gate":
+				shadows.standing(x, 7.0, 4.0, Shadows.Look.ARCH)
+			"pavi":
+				shadows.standing(x, 4.4, 4.5, Shadows.Look.ARCH, 0.9)
+			"lant":
+				shadows.standing(x, 0.25, 2.6, Shadows.Look.WALL, 0.7)
+				shadows.pool(x + 0.75, 6.0, Color(1.0, 0.66, 0.30, 0.55 * lamp))
+
+
+## How brightly a lamp shines on someone at x, 0 to 1.
+func lamp_at(x: float) -> float:
+	var most: float = 0.0
+	for i: int in POOL:
+		if _nodes[i].visible and _kinds[i].begins_with("lantern"):
+			most = maxf(most, 1.0 - absf(_nodes[i].position.x + 0.75 - x) / 4.5)
+	return most
+
+
+## True when everything around x has been placed.
+func knows(x: float) -> bool:
+	for n: int in range(floori(x / SLOT) - 1, floori(x / SLOT) + 2):
+		if _slots[posmod(n, POOL)] != n:
+			return false
+	return true
+
+
+## True when something stands within wide of x.
+func stands_at(x: float, wide: float) -> bool:
+	for i: int in POOL:
+		if _nodes[i].visible and _slots[i] != -999999 and absf(_nodes[i].position.x - x) < wide + (0.3 if _kinds[i].begins_with("shrub") else 1.4 if _kinds[i].begins_with("lantern") else 5.0):
+			return true
+	return false
+
+
 func _fill(terrain: Terrain, node: MeshInstance2D, n: int) -> void:
 	var roll: int = hash([terrain.seed_value, n, "side"])
 	var x: float = (float(n) + 0.15 + 0.7 * float(posmod(roll >> 10, 100)) / 100.0) * SLOT
@@ -62,6 +110,7 @@ func _fill(terrain: Terrain, node: MeshInstance2D, n: int) -> void:
 	if not node.visible:
 		return
 	node.mesh = _library[kind]
+	_kinds[posmod(n, POOL)] = kind
 	var y: float = maxf(terrain.y_at(x - wide * 0.7), terrain.y_at(x + wide * 0.7)) if wide > 2.0 else terrain.y_at(x)
 	node.position = Vector2(x, y + 0.15)
 	if kind.begins_with("steps"):

@@ -20,6 +20,8 @@ var _c: PackedColorArray = PackedColorArray()
 var _arrays: Array = []
 var _tracks: PackedVector4Array = PackedVector4Array()
 var _track: int = 0
+var _dents: PackedVector4Array = PackedVector4Array()
+var _dent: int = 0
 var _tracking: bool = false
 
 
@@ -38,6 +40,7 @@ func _init() -> void:
 			_index.append_array(PackedInt32Array([b + q, b + q + 3, b + q + 4, b + q, b + q + 4, b + q + 1]))
 	_arrays.resize(Mesh.ARRAY_MAX)
 	_tracks.resize(TRACKS)
+	_dents.resize(3)
 	for i: int in POOL:
 		var chunk: MeshInstance2D = MeshInstance2D.new()
 		chunk.mesh = ArrayMesh.new()
@@ -51,6 +54,7 @@ func _init() -> void:
 func forget() -> void:
 	_which.fill(-999999)
 	_tracks.fill(Vector4(-1.0e6, -1.0e6, 0, 0))
+	_dents.fill(Vector4(-1.0e6, 0, 1, 0))
 	_tracking = false
 	for chunk: MeshInstance2D in _chunks:
 		chunk.visible = false
@@ -108,8 +112,15 @@ func track(x: float, on_sand: bool) -> void:
 	_tracking = on_sand
 
 
+## A bowl in the sand where she came down.
+func dent(x: float, hard: float) -> void:
+	_dent = (_dent + 1) % 3
+	_dents[_dent] = Vector4(x, clampf(hard * 0.014, 0.05, 0.22), clampf(0.5 + hard * 0.04, 0.6, 1.1), 0.0)
+
+
 func push_tracks(origin_x: float, unit: float) -> void:
 	_material.set_shader_parameter("tracks", _tracks)
+	_material.set_shader_parameter("dents", _dents)
 	_material.set_shader_parameter("unit", unit)
 	_material.set_shader_parameter("origin_x", origin_x)
 

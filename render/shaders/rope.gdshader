@@ -22,6 +22,7 @@ void vertex() {
 		}
 		float gust = sin(g_time * 3.7 + VERTEX.x * 1.3) + 0.5 * sin(g_time * 7.9 + VERTEX.x * 2.9);
 		VERTEX.x += tags.y * 0.045 * (gust - 0.6) * (0.4 + g_wind);
+		VERTEX.x += tags.y * 0.16 * slipstream((MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy);
 		VERTEX.y -= tags.y * 0.012 * abs(gust) * (0.4 + g_wind);
 	}
 	VERTEX += edge_dir(UV) * EDGE_PIXELS * px;

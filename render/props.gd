@@ -27,7 +27,9 @@ static func _rim(s: Shape, points: PackedVector2Array) -> void:
 	var edge: PackedVector2Array = PackedVector2Array()
 	for p: Vector2 in points:
 		edge.append(p + (p - middle).normalized() * 0.085)
+	s.tag = Shape.TAG_EDGE
 	s.poly(edge, Color("#FFF1D6"))
+	s.tag = 0
 
 
 static func rock(variant: int) -> ArrayMesh:

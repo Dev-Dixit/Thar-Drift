@@ -52,6 +52,16 @@ func forget() -> void:
 	_slots.fill(-9999)
 
 
+func cast(shadows: Shadows, terrain: Terrain) -> void:
+	for i: int in 2:
+		if not _nodes[i].visible or _slots[i] < 0:
+			continue
+		var at: Vector2 = _nodes[i].position
+		var up: float = maxf(terrain.y_at(at.x) - at.y, 0.0) if at.x < float(terrain.generated_to) - 2.0 else 99.0
+		for k: int in 3:
+			shadows.flying(at.x - 1.8 + 1.7 * float(k), up, 0.6, 0.15, 0.7)
+
+
 func update(dt: float, terrain: Terrain, rider: Vector2, tint: Color) -> void:
 	var first: int = floori((rider.x - 60.0) / SLOT)
 	for n: int in range(first, first + 2):
