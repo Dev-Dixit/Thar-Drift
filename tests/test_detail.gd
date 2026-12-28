@@ -5,6 +5,9 @@ extends Check
 const OLD_SAVE: String = "res://tests/data/save_1_0.json"
 const COPY: String = "user://test_detail_save.json"
 
+## Uphill, over a crest, down a steep slope: falls must work everywhere.
+const PLACES: PackedFloat32Array = [70.0, 95.0, 120.0, 145.0, 170.0, 195.0]
+
 var _bad: PackedStringArray = PackedStringArray()
 var _rules: int = 0
 
@@ -66,6 +69,8 @@ func _height() -> void:
 	var normal: PackedFloat32Array = PackedFloat32Array()
 	var fastest: PackedFloat32Array = PackedFloat32Array()
 	var small: int = 0
+	var calm: int = 0
+	var settled: float = 1.0
 	var frames: int = 0
 	for s: int in 14:
 		var run: RunSim = RunSim.new(s, tuning, 0.4)
@@ -88,6 +93,9 @@ func _height() -> void:
 			frames += 1
 			if part < 0.11:
 				small += 1
+			calm = calm + 1 if run.rider.state == RiderSim.State.GROUND and run.rider.speed < 22.0 and not run.chaser.is_active() else 0
+			if calm > 30:
+				settled = minf(settled, part)
 			if run.rider.state != RiderSim.State.GROUND:
 				continue
 			if run.rider.speed < 22.0:
@@ -98,6 +106,12 @@ func _height() -> void:
 	fastest.sort()
 	var middle: float = normal[normal.size() / 2]
 	expect(middle >= 0.16 and middle <= 0.20, "she is %.1f%% of the height in normal riding" % (middle * 100.0))
+	var inside: int = 0
+	for part: float in normal:
+		inside += 1 if part >= 0.16 and part <= 0.2005 else 0
+	var share: float = 100.0 * float(inside) / float(normal.size())
+	expect(share >= 95.0, "she is between 16 and 20%% for only %.1f%% of normal riding" % share)
+	expect(settled >= 0.155, "she is only %.1f%% after half a second of normal riding" % (settled * 100.0))
 	expect(fastest[0] >= 0.11, "she is only %.1f%% at top speed" % (fastest[0] * 100.0))
 	expect(float(small) / float(frames) < 0.03, "she is under 11%% for %.1f%% of the ride" % (100.0 * float(small) / float(frames)))
 	var close: CameraRig = CameraRig.new(tuning)
@@ -107,8 +121,8 @@ func _height() -> void:
 	close.snap(land, 8.0, land.y_at(8.0), 0.0)
 	var big: float = CameraRig.TALL / close.height()
 	expect(big > 0.27 and big < 0.33, "she is %.1f%% on the title" % (big * 100.0))
-	print("NOTE her height: %.1f%% in normal riding (from %.1f to %.1f), smallest at top speed on the sand %.1f%%, title %.1f%%, under 11%% in high flights for %.1f%% of the ride" % [
-		middle * 100.0, normal[normal.size() / 10] * 100.0, normal[normal.size() * 9 / 10] * 100.0, fastest[0] * 100.0, big * 100.0, 100.0 * float(small) / float(frames)])
+	print("NOTE her height: %.1f%% in normal riding, between 16 and 20%% for %.1f%% of it, never under %.1f%% after half a second, smallest at top speed on the sand %.1f%%, title %.1f%%, under 11%% in high flights for %.1f%% of the ride" % [
+		middle * 100.0, share, settled * 100.0, fastest[0] * 100.0, big * 100.0, 100.0 * float(small) / float(frames)])
 
 
 ## Every reason has a fall of its own, and landing, rock and pot three. No foot
@@ -123,7 +137,9 @@ func _falls() -> void:
 		for reason: int in range(1, RiderSim.Fall.size()):
 			var kinds: int = FallBody.VARIANTS.get(reason, 0)
 			expect(kinds >= (3 if reason in [RiderSim.Fall.LANDING, RiderSim.Fall.ROCK, RiderSim.Fall.POT] else 1), "%s has only %d falls" % [RiderSim.Fall.keys()[reason], kinds])
-			for v: int in kinds:
+			for turn: int in kinds * (PLACES.size() if entry["id"] == "mira" else 1):
+				var v: int = turn % kinds
+				var place: float = PLACES[floori(float(turn) / float(kinds))]
 				var land: Terrain = Terrain.new(3, tuning)
 				land.ensure(400.0, 0.0)
 				var events: SimEvents = SimEvents.new()
@@ -136,7 +152,7 @@ func _falls() -> void:
 				fall.forced = v
 				view.terrain = land
 				view.fall = fall
-				rider.x = 70.0
+				rider.x = place
 				rider.vx = 20.0
 				rider.speed = 20.0
 				rider.y = land.y_at(rider.x) - (1.5 if reason == RiderSim.Fall.BEAM else 0.0)
@@ -165,7 +181,13 @@ func _falls() -> void:
 						for k: int in [FallBody.Joint.HEAD, FallBody.Joint.FOOT_F, FallBody.Joint.HAND_F] as Array[int]:
 							path.append(fall.p[k] - fall.p[FallBody.Joint.HIP])
 				expect(fall.is_done(), "%s %d never ends, %s %.2f of %.2f" % [RiderSim.Fall.keys()[reason], v + 1, fall.active, fall.clock, fall.length()])
-				if entry["id"] == "mira":
+				# On the hay and in the hay she touches no sand, everywhere else she does.
+				var gap: float = 9.0
+				for k: int in FallBody.BODY:
+					gap = minf(gap, land.y_at(fall.p[k].x) - fall.p[k].y - FallBody.RADIUS[k] * view.figure_size)
+				if reason != RiderSim.Fall.CART:
+					expect(gap < 0.10, "%s floats %.0f cm above the sand after %s %d at %.0f m" % [entry["id"], gap * 100.0, RiderSim.Fall.keys()[reason], v + 1, place])
+				if entry["id"] == "mira" and turn < kinds:
 					paths["%s %d" % [RiderSim.Fall.keys()[reason], v + 1]] = path
 				view.fall = null
 				fall.free()

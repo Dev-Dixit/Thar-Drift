@@ -10,8 +10,12 @@ const SEE_AHEAD: float = 1.31
 const TALL: float = 2.75
 ## She is never smaller than this part of the picture height (20:9 and wider).
 const SMALLEST: float = 0.1145
+## In normal riding she stays at least this big. Only dangers may widen the picture.
+const NORMAL: float = 0.175
 const EARLY: float = 0.6
 const CLOSE_TIME: float = 0.9
+## The same after a high flight or a slowdown.
+const BACK_TIME: float = 0.22
 const SHAKE_TIME: float = 0.14
 
 ## Centre of the view in metres, and the visible width in metres.
@@ -105,7 +109,7 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 		middle += there * 0.2
 	# The strings and kites of rivals ahead belong in the picture too, as far
 	# as she does not become too small for them.
-	var biggest: float = TALL / SMALLEST
+	var biggest: float = TALL / lerpf(NORMAL, SMALLEST, smoothstep(23.0, 28.0, vx))
 	var wish: float = high
 	var must: float = ry + 0.7
 	# The picture needs a moment to move, so it starts on what comes next.
@@ -153,7 +157,7 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	aim(terrain, rx, ry, vx)
 	var smooth: float = _tuning.cam_smooth
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
-	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if width < TALL / SMALLEST * aspect or interest > 0.0 else 0.22
+	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if interest > 0.0 else BACK_TIME
 	var state: Vector2 = _damp(width, goal_width, _width_v, width_smooth, dt)
 	width = state.x
 	_width_v = state.y
@@ -180,7 +184,7 @@ func follow_chase(dt: float, active: bool) -> void:
 
 
 func _rider_at() -> float:
-	var at: float = lerpf(_tuning.cam_rider_x, lerpf(0.31, 0.205, smoothstep(19.0, 30.0, _pace)), smoothstep(0.0, 1.0, maxf(chase, pursued)))
+	var at: float = lerpf(_tuning.cam_rider_x, lerpf(0.21, 0.205, smoothstep(19.0, 30.0, _pace)), smoothstep(0.0, 1.0, maxf(chase, pursued)))
 	return lerpf(at, 0.34, smoothstep(0.0, 1.0, maxf(title, interest)))
 
 

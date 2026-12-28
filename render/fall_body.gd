@@ -27,7 +27,7 @@ const VARIANTS: Dictionary = {
 }
 ## When the last joke is over and the results may come.
 const LENGTHS: Dictionary = {
-	RiderSim.Fall.LANDING: [3.3, 3.2, 3.5], RiderSim.Fall.ROCK: [3.2, 3.4, 3.4], RiderSim.Fall.POT: [3.7, 3.8, 3.4], RiderSim.Fall.RAVINE: [3.6],
+	RiderSim.Fall.LANDING: [3.9, 3.2, 3.5], RiderSim.Fall.ROCK: [3.2, 3.4, 3.4], RiderSim.Fall.POT: [3.7, 3.8, 3.4], RiderSim.Fall.RAVINE: [3.6],
 	RiderSim.Fall.CAUGHT: [3.5, 3.5], RiderSim.Fall.BEAM: [3.7], RiderSim.Fall.CART: [3.4], RiderSim.Fall.STORM: [3.9],
 }
 const PLAYER: Vector2 = Vector2(0.0, 0.15)
@@ -66,6 +66,9 @@ var _x1: float = 0.0
 var _hard: float = 0.0
 var _edge: float = 0.0
 var _free: float = 0.0
+var _turn0: float = 0.0
+## When she began to sit down.
+var _sat: float = 0.0
 # Things that belong to one joke.
 var _pot: MeshInstance2D = MeshInstance2D.new()
 var _hay: MeshInstance2D = MeshInstance2D.new()
@@ -264,7 +267,7 @@ func begin(view: RiderView, rider: RiderSim, at: Vector2) -> void:
 	match reason:
 		RiderSim.Fall.LANDING:
 			_throw(Vector2(_hard * 0.62, -2.0), [7.0, 9.5, 5.5][variant])
-			_board(Vector2(_hard * [0.10, 0.38, 0.15][variant], [-1.5, -5.0, -2.0][variant]), [2.0, 7.0, 1.2][variant])
+			_board(Vector2(_hard * [0.10, 0.22, 0.15][variant], [-1.5, -3.0, -2.0][variant]), [2.0, 2.0, 1.2][variant])
 		RiderSim.Fall.ROCK:
 			_throw(Vector2(_hard * [0.60, 0.42, 0.55][variant], [-5.6, -3.4, -6.2][variant]), [2.6, 0.4, 8.6][variant])
 			_board(Vector2([-1.0, -0.5, 2.0][variant], [-2.0, -1.0, -11.5][variant]), [-3.0, 1.0, 11.0][variant])
@@ -509,14 +512,35 @@ func _slope(at: float) -> float:
 	return atan(terrain.slope_at(at))
 
 
+## One whole somersault as a ball, over the back of her neck and up to sitting.
+func _roll(until: float) -> void:
+	if _once(9, 0.0):
+		_turn0 = _turned()
+	var part: float = clampf(clock / until, 0.0, 1.0)
+	var hip: float = _start.x + 0.4 + _hard * 0.20 * (1.0 - (1.0 - part) * (1.0 - part))
+	var low: float = terrain.y_at(hip) - lerpf(0.62, 0.40, part) * _z
+	_pull(Joint.HIP, Vector2(hip, low), 0.12)
+	_pose(lerpf(_turn0, TAU + _slope(hip) * 0.6, sin(part * PI * 0.5)), 0.0, 0.5, Vector2(0.42, 0.34), Vector2(0.46, 0.38), Vector2(0.36, 0.42), Vector2(0.40, 0.40), 0.16)
+
+
 ## Sitting in the sand with straight legs. Hips are helped down and kept still.
 func _sit(nod: float, hand_b: Vector2, hand_f: Vector2, strength: float) -> void:
 	var tilt: float = _slope(p[Joint.HIP].x)
 	var foot: Vector2 = Vector2(0.86, 0.06) * minf(1.0, (_long[0] + _long[1]) / 1.1)
 	_pose(tilt * 0.6, -0.10 - tilt * 0.4, nod, foot + Vector2(0.10, 0), foot + Vector2(-0.16, 0), hand_b, hand_f, strength)
 	var hip: float = p[Joint.HIP].x
-	_pull(Joint.HIP, Vector2(hip, terrain.y_at(hip) - RADIUS[0] * _z), maxf(strength, 0.03) * 0.9)
+	# Legs that are still behind her need room to swing through.
+	if _once(10, 0.0):
+		_sat = clock
+	var room: float = 0.62 * (1.0 - _after(_sat + 0.35, _sat + 0.55)) * clampf((hip - p[Joint.FOOT_F].x) / (0.6 * _z), 0.0, 1.0)
+	_pull(Joint.HIP, Vector2(hip, terrain.y_at(hip) - (RADIUS[0] + room) * _z), maxf(strength, 0.03) * 0.9)
 	_rest_still(strength)
+
+
+## Keeps her hips on the sand while arms and legs do something else.
+func _lie_down(strength: float) -> void:
+	var hip: float = p[Joint.HIP].x
+	_pull(Joint.HIP, Vector2(hip, terrain.y_at(hip) - RADIUS[0] * _z), strength)
 
 
 func _rest_still(strength: float) -> void:
@@ -613,23 +637,29 @@ func _play_landing(view: RiderView) -> void:
 			_pose(_slope(p[Joint.HIP].x) + PI * 0.5, 0.0, -0.10, Vector2(0.0, 1.02), Vector2(0.06, 1.02), Vector2(0.30, -0.45), Vector2(0.35, -0.42), 0.05)
 			_rest_still(0.05)
 		else:
-			# Up on her elbows.
+			# Up on her elbows. She blows out a fountain of sand, then lies there
+			# with swinging feet as if this was the beach.
 			_grip = 0.9
 			gaze = PLAYER
 			var lie: float = _slope(p[Joint.HIP].x) + PI * 0.5
-			var fuss: float = 0.05 * sin(t * 26.0) * (1.0 - _after(2.75, 2.95))
-			_pose(lie, -0.50, -0.70 + fuss, Vector2(0.02, 1.02), Vector2(0.10, 0.50 + 0.10 * sin(t * 5.0)), Vector2(0.42, 0.10), Vector2(0.46, 0.06), 0.05)
+			var blow: float = _after(2.40, 2.50) * (1.0 - _after(2.82, 2.92))
+			var rest: float = _after(2.90, 3.10)
+			var swing: float = 0.26 * sin(t * 7.0)
+			_pose(lie, -0.72, lerpf(-0.75, -0.55, rest) - 0.15 * blow, Vector2(0.02, 1.02).lerp(Vector2(-0.52 + swing, 0.66), rest), Vector2(0.10, 0.90).lerp(Vector2(-0.52 - swing, 0.62), rest), Vector2(0.44, 0.06).lerp(Vector2(0.34, -0.20), rest), Vector2(0.48, 0.02).lerp(Vector2(0.38, -0.22), rest), 0.10)
+			_lie_down(0.26)
 			_rest_still(0.06)
-			view.feel(RiderView.Mood.ANNOYED if t < 2.95 else RiderView.Mood.CALM, 0.2)
-			if _once(1, 2.55):
-				sand.emit(p[Joint.HEAD] + Vector2(0.3, 0.1), 9, 2.0)
+			view.feel(RiderView.Mood.ANNOYED if t < 2.95 else RiderView.Mood.PROUD, 0.2)
+			if _once(1, 2.48):
 				cue.emit("spit")
+			if t > 2.48 and t < 2.95 and int(t * 120.0) % 2 == 0:
+				var fly: float = fposmod((t - 2.48) * 2.6, 0.55)
+				sand.emit(p[Joint.HEAD] + Vector2(0.25 + 4.2 * fly, 0.05 - 5.6 * fly + 11.0 * fly * fly) * _z, 1, 0.5)
 	elif variant == 1:
 		# A ball that rolls, ends up sitting, looks proud, and falls over.
 		if t < 0.95:
 			view.feel(RiderView.Mood.SCARED, 0.2)
-			_grip = 0.7
-			_pose(_turned(), 0.0, 0.5, Vector2(0.42, 0.30), Vector2(0.46, 0.34), Vector2(0.36, 0.42), Vector2(0.40, 0.40), 0.05)
+			_grip = 0.3
+			_roll(0.95)
 		elif t < 2.10:
 			view.feel(RiderView.Mood.DIZZY if t < 1.55 else RiderView.Mood.PROUD, 0.2)
 			gaze = PLAYER
@@ -845,16 +875,17 @@ func _play_pot(view: RiderView) -> void:
 				cue.emit("knock")
 				_old[Joint.HEAD] = p[Joint.HEAD] - Vector2(0.4, 3.0) * STEP
 	else:
-		# A roll through the shards. What is left hangs around her neck, and it
-		# suits her.
+		# A roll through the shards. What is left hangs around her neck, and she
+		# waves in it like a queen.
 		if t < 0.85:
 			view.feel(RiderView.Mood.SCARED, 0.2)
-			_pose(_turned(), 0.0, 0.5, Vector2(0.42, 0.30), Vector2(0.46, 0.36), Vector2(0.36, 0.42), Vector2(0.40, 0.38), 0.045)
+			_grip = 0.3
+			_roll(0.85)
 		else:
 			_grip = 0.9
 			var look: float = _after(1.5, 1.65) * (1.0 - _after(2.25, 2.4))
 			var show_off: float = _after(2.35, 2.6)
-			_sit(0.40 * look - 0.12 * show_off, Vector2(-0.32, 0.44).lerp(Vector2(-0.10, -0.38), show_off), Vector2(0.32, 0.40).lerp(Vector2(0.24, 0.02), look).lerp(Vector2(0.20, 0.40), show_off), 0.09 * _after(0.85, 1.15))
+			_sit(0.40 * look - 0.12 * show_off, Vector2(-0.32, 0.44).lerp(Vector2(-0.26, 0.30), show_off), Vector2(0.32, 0.40).lerp(Vector2(0.24, 0.02), look).lerp(Vector2(0.40 + 0.09 * sin(t * 8.0), -0.46), show_off), 0.09 * _after(0.85, 1.15))
 			view.feel(RiderView.Mood.DIZZY if t < 1.45 else RiderView.Mood.SCARED if t < 2.0 else RiderView.Mood.PROUD, 0.2)
 			gaze = Vector2(0.4, 1.0) if t < 2.3 else PLAYER
 			if _once(0, 2.45):
@@ -916,7 +947,7 @@ func _play_beam(view: RiderView) -> void:
 		_free = 1.0
 		var slide: float = pow(_after(1.75, 2.70), 1.6)
 		view.feel(RiderView.Mood.ANNOYED if t < 2.4 else RiderView.Mood.SCARED, 0.2)
-		var floor_y: float = terrain.y_at(bar.x + 0.35) - 0.95
+		var floor_y: float = terrain.y_at(bar.x + 0.35) - (_long[2] + 0.52) * _z
 		_pull(Joint.HIP, (bar + Vector2(0.0, -0.20)).lerp(Vector2(bar.x + 0.35, floor_y), slide), 0.22)
 		_pose(PI * 0.95, 0.0, -0.25, Vector2(0.42, -0.90).lerp(Vector2(-0.10, 1.0), slide) + Vector2(0.5 * sin(slide * PI), 0.0), Vector2(0.30, -0.96).lerp(Vector2(0.10, 0.98), slide) + Vector2(0.5 * sin(slide * PI), 0.0), Vector2(0.10, -0.60), Vector2(-0.06, -0.62), 0.14)
 		_rest_still(0.05)
@@ -924,6 +955,13 @@ func _play_beam(view: RiderView) -> void:
 		if _once(2, 2.76):
 			cue.emit("oof")
 			sand.emit(p[Joint.HEAD], 12, 2.6)
+			# Nothing of her may start inside the sand, or it would throw her up.
+			var deep: float = 0.0
+			for k: int in BODY:
+				deep = maxf(deep, p[k].y + RADIUS[k] * _z - terrain.y_at(p[k].x))
+			for k: int in BODY:
+				p[k].y -= deep
+			_throw(Vector2(0.3, 0.0), -3.2)
 		_free = 0.0
 		_grip = 0.9
 		gaze = PLAYER
@@ -965,20 +1003,28 @@ func _play_ravine(view: RiderView) -> void:
 		var up: float = _after(2.05, 2.80)
 		var side: float = _edge
 		var goal: Vector2 = Vector2(lerpf(_x0, side, up * up), lerpf(_hard, terrain.y_at(side) - 0.55, up) - 3.4 * sin(up * PI))
-		_pull(Joint.HIP, goal, 0.20)
-		_pose(0.0, 0.10, -0.2, Vector2(-0.30 * sin(t * 14.0), 0.94), Vector2(0.30 * sin(t * 14.0), 0.90), Vector2(-0.10, -0.66), Vector2(0.02, -0.66), 0.10)
+		# She hangs from the string, so shoulders and hands lead, hips follow.
+		var tall: float = _long[2] * _z
+		_pull(Joint.NECK, goal + Vector2(0.0, -tall), 0.20)
+		_pull(Joint.HAND_B, goal + Vector2(-0.08, -tall - 0.62 * _z), 0.20)
+		_pull(Joint.HIP, goal, 0.12)
+		_pose(0.0, 0.10, -0.2, Vector2(-0.30 * sin(t * 14.0), 0.94).lerp(Vector2(0.70, 0.30), _after(2.55, 2.75)), Vector2(0.30 * sin(t * 14.0), 0.90).lerp(Vector2(0.62, 0.36), _after(2.55, 2.75)), Vector2(-0.10, -0.66), Vector2(0.02, -0.66), 0.10 + 0.20 * _after(2.30, 2.50))
 		view.feel(RiderView.Mood.SCARED, 0.2)
 		gaze = Vector2(-0.3, -1.0)
 	else:
+		if _once(3, 2.85):
+			_throw(Vector2.ZERO, 0.0)
 		_free = 0.0
 		_grip = 0.9
+		_pull(Joint.HIP, Vector2(_edge, p[Joint.HIP].y), 0.10)
 		_sit(0.0, Vector2(-0.30, -0.42), Vector2(0.30, 0.40).lerp(Vector2(0.24, -0.27), _after(3.05, 3.2)), 0.10)
+		_lie_down(0.10)
 		view.feel(RiderView.Mood.DIZZY if t < 3.05 else RiderView.Mood.CALM, 0.2)
 		gaze = PLAYER
 	if t < 2.85:
 		_place_board(Vector2((_x0 + _x1) * 0.5 if t > 2.1 else p[Joint.TAIL].x + 1.0, _start.y + 9.0 * t * t), 2.0 * t, 0.10)
 	else:
-		var edge: float = _edge + 2.0
+		var edge: float = _edge - 1.9
 		_place_board(Vector2(edge, terrain.y_at(edge) - 0.08 - 3.0 * (1.0 - _after(2.95, 3.25))), _slope(edge) + 2.0 * (1.0 - _after(2.95, 3.25)), 0.3)
 
 
@@ -1161,4 +1207,4 @@ func _show_things() -> void:
 		_collar.visible = t > 0.15
 		_collar.position = p[Joint.NECK] + Vector2(0.01, -0.035).rotated(nod) * _z
 		_collar.rotation = _turned()
-		_collar.scale = Vector2(_z, _z)
+		_collar.scale = Vector2(_z, _z) * 1.5

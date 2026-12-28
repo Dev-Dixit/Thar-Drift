@@ -466,6 +466,9 @@ func _fall(name: String, why: RiderSim.Fall, variant: int, plan: Array, kind: in
 		game.view.fall.forced = variant
 		game.run.second_chances = 0
 		game.view.update(1.0 / 120.0, 1.0)
+		if why == RiderSim.Fall.POT:
+			for e: Element in game.run.terrain.elements:
+				e.broken = e.broken or (e.kind == Element.Kind.POT and absf(e.x0 - rider.x) < 3.0)
 		rider.crash(why)
 		_play(0.10, false)
 		var gap: float = game.view.fall.length() / 7.6

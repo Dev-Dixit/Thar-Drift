@@ -89,3 +89,4 @@ Where these disagree with decisions 1 to 23, these win.
 68. **Falls into a ravine, into the storm and caught by a guard have no thud at the start,** because nothing hits the ground at that moment.
 69. **Sliding loops are paused, not started again.** Starting inside an .ogg file took up to 18 ms in one frame. Now every loop is started once on the title screen and only paused and continued afterwards.
 70. **The checks run at most one per processor, and the menu check no longer draws.** Before, time limits measured the queue and the speed test measured the drawing of its neighbour. No limit, button or rule changed. The menus themselves are still drawn by `tools/shots.sh`.
+71. **Below 23 m/s only dangers widen the picture.** Empty sand further down may be cut off, she stays at 16 to 20%. The last 3% are moments right after a flight or a slowdown, because an instant jump of the camera would look worse.

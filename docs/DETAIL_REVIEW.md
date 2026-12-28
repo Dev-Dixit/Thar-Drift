@@ -17,6 +17,10 @@ height is measured by `tests/test_detail.gd`.
 - Now: 18.7% in normal riding (14.3 to 20.0 for most of it), never under 11.4% at top speed on the sand, 30% on the title and in the results. High flights are the exception (decision 55).
 - Still open for D2 and D5: at this size her body looks simple, and at night she is hard to read.
 
+**Round 3.** The whole spread measured instead of the middle.
+- Weak: only 73% of normal riding was between 16 and 20%; the camera went wide for empty sand, for the guard, and came back slowly after a flight.
+- Changed: below 23 m/s only dangers may widen the picture, she moves less to the middle in a chase, the camera closes in faster. Now 97% is in the range, and the check asks for the range itself.
+
 ## D2 Riders with character
 
 **Before (1.2.0):** one doll in four colours: short legs, no neck, a dot for an eye. As a black shape Kabir and Mira were the same person.
@@ -55,9 +59,14 @@ height is measured by `tests/test_detail.gd`.
 - Weak: the camel came too late and her scarf lay on the ground beside it; the kite hid the shouting guard; she floated for a moment between belly and sitting (rock 1); the pot she wears still stood on the sand behind her; Kabir's feet sank in the ostrich fall.
 - Changed: the camel is there after a second and the scarf is stretched tight from its belly to her neck; the kite keeps to the other side; hips stay on the ground while she turns round; the pot is gone; legs always collide.
 
+**Round 3.** Every fall again with 16 frames, judged as motion.
+- Weak: landing 1 had no last joke; in landing 2 she lay flat with the board on her feet and then jumped up from nothing; the collar of pot 3 was hardly seen; at the gate she hovered before the last pose; after the ravine she sat on air beyond the edge.
+- Changed: a fountain of sand and swinging feet; a real somersault; a big ruff and a royal wave; nothing starts inside the sand any more; the string pulls her up by the hands and she sits on the ground.
+- New check: at six places, uphill, crest and steep slope, nobody may end a fall above the sand.
+
 | Reason | The joke |
 |---|---|
-| Landing 1 | Face first, a long slide with her feet in the air, up on her elbows, spits sand |
+| Landing 1 | Face first, a long slide with her feet in the air, blows out a fountain of sand, then lies there with swinging feet as if this was the beach |
 | Landing 2 | Rolls up into a proud sitting pose, arm up, and tips over backwards |
 | Landing 3 | Head in the sand like an ostrich, legs kick, plop, a sandy face |
 | Rock 1 | The board stops, she does not, and it comes after her and taps her head |
@@ -65,7 +74,7 @@ height is measured by `tests/test_detail.gd`.
 | Rock 3 | On her back, the board falls from the sky and sticks between her feet |
 | Pot 1 | Wears the pot, knocks on it, lifts it, blinks |
 | Pot 2 | Throws the pot away with pride, and it comes back down on her head |
-| Pot 3 | Sits up with the broken rim around her neck like a fine collar |
+| Pot 3 | Rolls through the shards, sits up with the broken rim as a ruff and waves like a queen |
 | Cart | Dives into hay, feet wiggle, a head with straw comes out |
 | Gate | Hangs over the bar like washing, slides down, and lies there as if she had meant to |
 | Ravine | Runs on air, looks down, waves at us, drops, and the kite brings her back |
