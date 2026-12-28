@@ -189,7 +189,8 @@ func _new_bar(night: float) -> void:
 		_tune[-1].y = _nearest_home(_tune[-1].y)
 	_flute_rest -= 1
 	var chance: float = clampf((energy - 0.22) * 1.5, 0.0, 0.75) * (1.0 - 0.55 * night)
-	if _flute_rest <= 0 and _rng.randf() < chance:
+	# Chance decides when the flute joins, but it never stays away for long.
+	if _flute_rest <= 0 and (_rng.randf() < chance or (chance > 0.0 and _flute_rest <= -5)):
 		if _rng.randf() < 0.3 and night == 0.0:
 			_play("phrase", _rng.randi_range(0, 1), -13.0)
 			_flute_rest = 3
