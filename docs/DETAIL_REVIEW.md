@@ -21,6 +21,11 @@ height is measured by `tests/test_detail.gd`.
 - Weak: only 73% of normal riding was between 16 and 20%; the camera went wide for empty sand, for the guard, and came back slowly after a flight.
 - Changed: below 23 m/s only dangers may widen the picture, she moves less to the middle in a chase, the camera closes in faster. That cost a warning (1.13 s), so dangers are now fetched into the picture early. Result: 97% in the range, never under 16.1% after half a second, shortest warning 1.22 s, and the check asks for the range itself.
 
+**Round 4.** The last 3%, all right after flights and slowdowns.
+- Weak: the camera trailed behind while she slowed down, and only began to close in after touchdown. A first fix with a hard limit held the size but jumped by up to 27% in one frame, so it was thrown away.
+- Changed: the camera leads while she slows down and works out her landing speed while she is still falling.
+- Now: 16 to 20% for 99.99% of normal riding (one frame of 18054 is 15.7%), at most 2.5% closer per frame, and a check for both. The warning of 1.2 s is now also checked on 4:3 tablets and 21:9 phones; before, 4:3 only had 1.17 s.
+
 ## D2 Riders with character
 
 **Before (1.2.0):** one doll in four colours: short legs, no neck, a dot for an eye. As a black shape Kabir and Mira were the same person.

@@ -10,7 +10,7 @@ const SEE_AHEAD: float = 1.31
 ## early, so staying close over empty sand never costs a warning.
 const FETCH: float = 1.55
 ## The same at top speed, where there is no room to spare.
-const FETCH_FAST: float = 1.36
+const FETCH_FAST: float = 1.38
 ## Her height standing on the board, in metres.
 const TALL: float = 2.75
 ## She is never smaller than this part of the picture height (20:9 and wider).
@@ -20,6 +20,10 @@ const NORMAL: float = 0.175
 const EARLY: float = 0.6
 const CLOSE_TIME: float = 0.9
 ## The same after a high flight or a slowdown.
+## How fast the picture closes in before a landing, and the most it ever may,
+## as a share of its width per second.
+const CLOSE_RATE: float = 0.4
+const MOST_CLOSING: float = 1.4
 const BACK_TIME: float = 0.22
 ## In the air it waits: she may come down much faster than she went up.
 const BACK_TIME_AIR: float = 0.6
@@ -49,6 +53,12 @@ var _dip: float = 0.0
 var _dip_v: float = 0.0
 var _shake: float = 0.0
 var _pace: float = 0.0
+var _goal_before: float = 0.0
+var _x_before: float = 0.0
+var _lead: float = 0.0
+## How fast she comes down, in metres per second.
+var _fall_speed: float = 0.0
+var _y_before: float = 0.0
 var _breath: float = 0.0
 var _breath_time: float = 0.0
 ## 0 to 1 while she lies in the sand: the camera wants to see what happens.
@@ -89,7 +99,12 @@ func bottom() -> float:
 func _reach(terrain: Terrain, rx: float, ry: float, vx: float, see: float) -> float:
 	var px: float = rx
 	# A landing can make her faster in one moment, so that is counted already.
-	var v: float = vx + minf((terrain.y_at(rx) - ry) * 0.8, 2.4)
+	var high: float = terrain.y_at(rx) - ry
+	var v: float = vx + minf(high * 0.8, 2.4)
+	if _fall_speed > 1.0 and high > 0.1 and high < _fall_speed * 0.6:
+		# Coming down on a slope turns the fall into speed.
+		var lean: float = terrain.slope_at(rx + vx * high / _fall_speed)
+		v = maxf(v, minf((vx + (_fall_speed + 4.0) * lean) / (1.0 + lean * lean), _tuning.speed_max))
 	for i: int in 7:
 		var s: float = terrain.slope_at(px)
 		var flat: float = 1.0 / (1.0 + s * s)
@@ -126,7 +141,7 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 		if e.x0 > next:
 			break
 		if e.x0 > far and e.x0 < fetch and e.is_hazard():
-			wide = maxf(wide, minf((e.x0 + 0.6 - rx) / ahead, TALL / lerpf(0.16, SMALLEST, smoothstep(22.0, 26.0, vx)) * aspect))
+			wide = maxf(wide, minf((e.x0 + 0.6 - rx) / ahead, TALL / lerpf(0.16, SMALLEST, smoothstep(22.0, 26.0, vx)) * aspect if aspect > 2.0 else wide * 1.18))
 		if e.x1 > rx and e.is_hazard():
 			must = maxf(must, terrain.y_at(maxf(e.x0, rx)) + 0.4)
 		if e.x0 < far and e.kind == Element.Kind.RIVAL and not e.used and e.hand.x > rx:
@@ -150,6 +165,10 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 ## Jump straight to the goal, only used when a new world is loaded.
 func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	_pace = vx
+	_fall_speed = 0.0
+	_y_before = ry
+	_goal_before = 0.0
+	_lead = 0.0
 	aim(terrain, rx, ry, vx)
 	width = goal_width
 	_offset = goal_y - ry
@@ -164,14 +183,33 @@ func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 
 func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	pursued = move_toward(pursued, 1.0 if terrain.pursued else 0.0, dt * 0.45)
+	_fall_speed = clampf((ry - _y_before) / maxf(dt, 0.001), 0.0, 40.0)
+	_y_before = ry
 	aim(terrain, rx, ry, vx)
 	# A big launch lifts her faster than an easy camera can follow.
 	var smooth: float = _tuning.cam_smooth * lerpf(1.0, 0.55, smoothstep(0.8, 4.0, terrain.y_at(rx) - ry))
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
-	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if interest > 0.0 else BACK_TIME_AIR if terrain.y_at(rx) - ry > 0.8 else BACK_TIME
-	var state: Vector2 = _damp(width, goal_width, _width_v, width_smooth, dt)
+	var width_smooth: float = smooth * 0.34 if goal_width > width and interest <= 0.0 else CLOSE_TIME if interest > 0.0 else BACK_TIME_AIR if terrain.y_at(rx) - ry > 2.0 else BACK_TIME
+	# While she slows down the camera leads instead of trailing behind.
+	var falling: float = clampf((goal_width - _goal_before) / maxf(dt, 0.001), -14.0, 0.0) if rx - _x_before < 2.0 else 0.0
+	_goal_before = goal_width
+	_x_before = rx
+	_lead = lerpf(_lead, falling, 0.25)
+	var to: float = maxf(goal_width + _lead * 0.3 * (1.0 - smoothstep(23.0, 26.0, vx)), minf(goal_width, maxf(goal_width * 0.96, TALL / 0.172 * aspect))) if goal_width < width and interest <= 0.0 else goal_width
+	var before: float = width
+	var state: Vector2 = _damp(width, to, _width_v, width_smooth, dt)
 	width = state.x
 	_width_v = state.y
+	# On the sand at normal speed she is never small, unless a danger needs it.
+	# The picture closes in before she lands, so it never jumps.
+	if title + interest <= 0.0:
+		var high: float = maxf(terrain.y_at(rx) - ry, 0.0)
+		var until: float = 0.0 if high < 0.1 else high / maxf(_fall_speed - vx * terrain.slope_at(rx), 0.5)
+		if until < 1.2 and _landing_speed(terrain, rx, ry, vx) < 22.1:
+			var most: float = maxf(goal_width, TALL / 0.1605 * aspect) * exp(until * CLOSE_RATE)
+			if width > most:
+				width = maxf(most, minf(width, before * (1.0 - MOST_CLOSING * dt)))
+				_width_v = minf(_width_v, 0.0)
 	state = _damp(_offset, goal_y - ry, _offset_v, smooth * 0.52, dt)
 	_offset = state.x
 	_offset_v = state.y
@@ -195,7 +233,7 @@ func follow_chase(dt: float, active: bool) -> void:
 
 
 func _rider_at() -> float:
-	var at: float = lerpf(_tuning.cam_rider_x, lerpf(0.21, 0.205, smoothstep(19.0, 30.0, _pace)), smoothstep(0.0, 1.0, maxf(chase, pursued)))
+	var at: float = lerpf(_tuning.cam_rider_x - 0.02 * smoothstep(17.0, 20.0, _pace) * (1.0 - smoothstep(24.0, 28.0, _pace)), lerpf(lerpf(0.21, 0.155, smoothstep(17.0, 20.5, _pace)), 0.205, smoothstep(23.5, 29.0, _pace)), smoothstep(0.0, 1.0, maxf(chase, pursued)))
 	return lerpf(at, 0.34, smoothstep(0.0, 1.0, maxf(title, interest)))
 
 
@@ -236,3 +274,12 @@ static func _damp(from: float, to: float, velocity: float, smooth: float, dt: fl
 	var change: float = from - to
 	var temp: float = (velocity + omega * change) * dt
 	return Vector2(to + (change + temp) * decay, (velocity - omega * temp) * decay)
+
+
+## Her speed along the sand, or the one she will have after coming down.
+func _landing_speed(terrain: Terrain, rx: float, ry: float, vx: float) -> float:
+	var high: float = terrain.y_at(rx) - ry
+	if high < 0.1:
+		return vx * sqrt(1.0 + pow(terrain.slope_at(rx), 2.0))
+	var lean: float = terrain.slope_at(rx + vx * high / maxf(_fall_speed, 1.0))
+	return (vx + _fall_speed * lean) / sqrt(1.0 + lean * lean)

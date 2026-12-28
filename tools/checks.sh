@@ -10,6 +10,10 @@ if want avoidable; then
 fi
 want fun && sim fun 300 -s tests/fun_report.gd
 if want bot || want variety; then sim bot 120 -s tests/test_bot.gd; fi
+if want shapes; then
+  sim shapes_a 160 -s tests/test_bot.gd -- --aspect=1.3333
+  sim shapes_b 160 -s tests/test_bot.gd -- --aspect=2.3333
+fi
 want moments && sim moments 100 -s tests/test_moments.gd
 want performance && sim memory 200 -s tests/test_performance.gd -- --part=memory
 want detail && sim detail 100 -s tests/test_detail.gd
@@ -47,6 +51,7 @@ show moments moments
 show again again
 show detail detail
 show bot bot
+show shapes shapes_a shapes_b
 show avoidable avoidable_a avoidable_b
 if want fun; then
   if grep -q '^FUN: ALL PASS$' "$OUT/fun.log" && grep -q '^EXIT 0$' "$OUT/fun.log" && [ -z "$(errors "$OUT/fun.log")" ]; then echo "PASS fun: $(grep -c '^PASS |' "$OUT/fun.log") of 9 targets, FUN: ALL PASS"

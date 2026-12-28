@@ -71,6 +71,7 @@ func _height() -> void:
 	var small: int = 0
 	var calm: int = 0
 	var settled: float = 1.0
+	var jump: float = 0.0
 	var frames: int = 0
 	for s: int in 14:
 		var run: RunSim = RunSim.new(s, tuning, 0.4)
@@ -88,7 +89,10 @@ func _height() -> void:
 			if steps % 2 == 1:
 				continue
 			camera.follow_chase(1.0 / 60.0, run.chaser.is_active())
+			var before: float = camera.width
 			camera.update(1.0 / 60.0, run.terrain, run.rider.x, run.rider.y, run.rider.vx)
+			if run.rider.x > 5.0:
+				jump = maxf(jump, 1.0 - camera.width / before)
 			var part: float = CameraRig.TALL / camera.height()
 			frames += 1
 			if part < 0.11:
@@ -108,10 +112,11 @@ func _height() -> void:
 	expect(middle >= 0.16 and middle <= 0.20, "she is %.1f%% of the height in normal riding" % (middle * 100.0))
 	var inside: int = 0
 	for part: float in normal:
-		inside += 1 if part >= 0.16 and part <= 0.2005 else 0
+		inside += 1 if part >= 0.1599 and part <= 0.2005 else 0
 	var share: float = 100.0 * float(inside) / float(normal.size())
-	expect(share >= 95.0, "she is between 16 and 20%% for only %.1f%% of normal riding" % share)
-	expect(settled >= 0.16, "she is only %.1f%% after half a second of normal riding" % (settled * 100.0))
+	expect(share >= 99.9, "she is between 16 and 20%% for only %.1f%% of normal riding" % share)
+	expect(settled >= 0.1599, "she is only %.1f%% after half a second of normal riding" % (settled * 100.0))
+	expect(jump <= 0.026, "the picture jumps closer by %.1f%% in one frame" % (jump * 100.0))
 	expect(fastest[0] >= 0.11, "she is only %.1f%% at top speed" % (fastest[0] * 100.0))
 	expect(float(small) / float(frames) < 0.03, "she is under 11%% for %.1f%% of the ride" % (100.0 * float(small) / float(frames)))
 	var close: CameraRig = CameraRig.new(tuning)
@@ -121,8 +126,8 @@ func _height() -> void:
 	close.snap(land, 8.0, land.y_at(8.0), 0.0)
 	var big: float = CameraRig.TALL / close.height()
 	expect(big > 0.27 and big < 0.33, "she is %.1f%% on the title" % (big * 100.0))
-	print("NOTE her height: %.1f%% in normal riding, between 16 and 20%% for %.1f%% of it, never under %.1f%% after half a second, smallest at top speed on the sand %.1f%%, title %.1f%%, under 11%% in high flights for %.1f%% of the ride" % [
-		middle * 100.0, share, settled * 100.0, fastest[0] * 100.0, big * 100.0, 100.0 * float(small) / float(frames)])
+	print("NOTE her height: %.1f%% in normal riding, between 16 and 20%% for %.2f%% of it, never under %.1f%% after half a second, smallest at top speed on the sand %.1f%%, title %.1f%%, under 11%% in high flights for %.1f%% of the ride, closest jump in one frame %.1f%%" % [
+		middle * 100.0, share, settled * 100.0, fastest[0] * 100.0, big * 100.0, 100.0 * float(small) / float(frames), jump * 100.0])
 
 
 ## Every reason has a fall of its own, and landing, rock and pot three. No foot

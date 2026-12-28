@@ -19,6 +19,7 @@ func _initialize() -> void:
 		var run: RunSim = RunSim.new(s, tuning, start_rng.randf())
 		var bot: Bot = Bot.new(s)
 		var camera: CameraRig = CameraRig.new(tuning)
+		camera.aspect = float(arg("aspect", str(20.0 / 9.0)))
 		camera.snap(run.terrain, 0.0, run.rider.y, 0.0)
 		run.rider.push_off()
 		var first_seen: Dictionary = {}
@@ -43,6 +44,12 @@ func _initialize() -> void:
 			var why: String = RiderSim.Fall.keys()[run.rider.fall]
 			falls[why] = int(falls.get(why, 0)) + 1
 		speed_sum += run.rider.x / run.time
+	if arg("aspect", "") != "":
+		# Tablets and very wide phones get the same warning. Steps are 1/120 s,
+		# the small margin is only for adding them up.
+		report("shapes", shortest_view >= 1.2 - 0.001, "shortest warning %.2f s at %.2f : 1" % [shortest_view, float(arg("aspect", "2"))])
+		done()
+		return
 	report("bot", reached >= 55 and shortest_view >= 1.2, "%d of %d seeds reached %d m, falls %s, average %.1f m/s, %d natural launches, shortest warning %.2f s" % [
 		reached, RUNS, int(GOAL), falls, speed_sum / RUNS, launches, shortest_view])
 	var missing: PackedStringArray = PackedStringArray()
