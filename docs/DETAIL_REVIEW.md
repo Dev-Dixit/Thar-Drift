@@ -120,3 +120,22 @@ height is measured by `tests/test_detail.gd`.
 | Heron | Flies up |
 
 Camels of a caravan turn their heads as well. Grass, flags and lamps bend when she rushes by.
+
+## D7 Sound
+
+Judged by spectrograms, loudness and a repeat test, never by ear.
+
+**Before:** one 6 second loop of filtered hiss for sand, played up to 70% faster with speed. The repeat test finds it at once: likeness 0.84.
+
+**Round 1.** Five layers of single grains, cloth, weight, voices, places.
+- Weak: a few huge grains clipped; bright level lines in the scrape and carve layers, which is the tone that sounds synthetic; the temple bell was cut off.
+- Changed: a limit on the biggest grains, a dull board without tones, a shorter bell.
+
+**Round 2.** The running game recorded with `tools/listen.sh`.
+- Weak: the board was nearly silent at a steady speed, because constant tables inside a constant array read as 0. The repeat test had passed on that silence.
+- Changed: one flat table, and the test now also asks for loudness.
+
+**Round 3.** Recorded again.
+- Weak: the board was too loud next to the music and too deep at full speed.
+- Changed: 3 dB less board, less rumble at 32 m/s.
+- Now: likeness 0.05 at 17 m/s and 0.21 at 7 m/s over 60 seconds. From slow to fast the high grains rise by 20 dB and the low rumble by 16.

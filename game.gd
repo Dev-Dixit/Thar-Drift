@@ -122,6 +122,8 @@ func _load_next() -> void:
 			view = WorldView.new(tuning, kites[-1], riders[0])
 			add_child(view)
 			move_child(view, 0)
+			view.fall.cue.connect(sound.cue)
+			view.life.heard.connect(sound.noticed)
 		2:
 			ui.build(goals, riders, kites, tuning, journey)
 			ui.story.ended.connect(_on_story_end)
@@ -438,6 +440,7 @@ func tick(dt: float) -> void:
 		view.held = _held
 		view.update(shown, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
 		_after_step(dt)
+		sound.who = riders[0]["id"] if is_daily else profile.rider
 		sound.react(run.events, run.rider.state == RiderSim.State.CRASH)
 		if view.has_thunder():
 			sound.play("thunder", -9.0, 0.1)

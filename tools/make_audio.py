@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Makes every sound of the game from scratch with numpy, nothing is sampled.
-Reverb is baked in. Usage: python3 tools/make_audio.py   (needs numpy, ffmpeg)
+"""Makes every sound of the game. Sand, cloth, rope and voices come from single
+grains and breaths in tools/grains.py. Reverb is baked in. Usage: python3 tools/make_audio.py   (needs numpy, ffmpeg)
 Loops become .ogg with a seamless crossfade, short sounds become .wav."""
 import os, subprocess, tempfile, wave
 import numpy as np
+import grains as g
 
 RATE = 44100
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio", "files")
@@ -102,6 +103,9 @@ def write(name, x, ogg=False, quality=4, mono=False, rate=RATE):
     x = np.atleast_2d(x)
     if mono:
         x = x.mean(0, keepdims=True)
+    # Long sounds are kept small, short ones start without any decoding.
+    if not ogg and x.shape[1] / RATE * rate * x.shape[0] * 2 > 60000:
+        ogg, quality = True, 5
     pcm = (np.clip(x.T, -1, 1) * 32767 + rng.random(x.T.shape) - 0.5).astype("<i2")
     path = os.path.join(OUT, name + (".ogg" if ogg else ".wav"))
     raw = tempfile.mktemp(suffix=".wav")
@@ -255,21 +259,16 @@ def loops():
     write("wind", loudness(wind * slow(wind.shape[1], 5, 0.35), -21), ogg=True, quality=2)
     howl = steady(9.0, (240, 700, 0.8), (900, 2600, 0.42), (60, 200, 0.6))
     write("storm", loudness(howl * slow(howl.shape[1], 9, 0.45), -19), ogg=True, quality=2)
-    hiss = steady(6.0, (1500, 5200, 0.8), (400, 1300, 0.55))
-    write("sand", loudness(hiss * slow(hiss.shape[1], 14, 0.16), -23), ogg=True, quality=3)
-    n = int(5.0 * RATE)
-    x = np.arange(n) / RATE
-    hum = np.zeros((2, n))
-    for f, size in ((147, 1.0), (294, 0.55), (441, 0.35), (588, 0.16), (882, 0.08)):
-        for side in range(2):
-            hum[side] += size * np.sin(2 * np.pi * (round(f * 5) / 5 * x + rng.random())) * slow(n, 7, 0.3)
-    hum += steady(5.0, (900, 2600, 0.22), fade=1.0)[:, :n]
-    write("rope", loudness(hum, -23), ogg=True, quality=3)
-    grit = steady(6.0, (70, 260, 1.0), (500, 1500, 0.35))
-    grit += steady(6.0, (900, 2400, 0.7)) * np.abs(band(noise(6.0), 6, 30)) * 3.0
-    write("stone", loudness(grit, -22), ogg=True, quality=3)
-    wash = steady(6.0, (500, 1800, 0.9), (2200, 6000, 0.4))
-    write("water", loudness(wash * slow(wash.shape[1], 24, 0.4), -22), ogg=True, quality=3)
+    # Every layer has its own length. In the game two players take turns with
+    # each of them at random places, so nothing ever comes round again.
+    for name, make, seconds, db, quality in (("sand_low", g.rumble, 13.0, -21, 1), ("sand_mid", g.scrape, 17.0, -22, 3), ("sand_fine", g.fine, 19.0, -24, 4),
+                                             ("sand_slow", g.crunch, 16.0, -23, 3), ("sand_carve", g.carve, 11.0, -22, 3),
+                                             ("rope", g.rope, 9.0, -23, 3), ("stone", g.stone, 11.0, -22, 3), ("water", g.water, 9.0, -23, 3)):
+        write(name, loudness(make(seconds), db), ogg=True, quality=quality)
+    write("crickets", loudness(g.crickets(21.0), -27), ogg=True, quality=2)
+    write("murmur", loudness(g.murmur(23.0), -24), ogg=True, quality=1)
+    crest = steady(12.0, (420, 760, 0.5), (780, 1150, 0.30), (150, 380, 0.5))
+    write("crest", loudness(crest * slow(crest.shape[1], 13, 0.7), -24), ogg=True, quality=1)
     fall = steady(8.0, (1200, 6500, 0.5), (250, 900, 0.35))
     for _ in range(420):
         at, size = rng.integers(0, fall.shape[1] - 700), rng.random() ** 3
@@ -283,8 +282,8 @@ def loops():
             thud = drum(70 + rng.uniform(-6, 6), 0.22, 0.6, 1.6) * size
             at = int((k * 0.5 + offset + rng.uniform(-0.008, 0.008)) * RATE) % hoof.shape[1]
             side = 0.5 + 0.2 * np.sin(offset * 20)
-            for i, g in ((0, side), (1, 1 - side)):
-                hoof[i] += np.roll(np.pad(thud * g, (0, hoof.shape[1] - len(thud))), at)
+            for i, much in ((0, side), (1, 1 - side)):
+                hoof[i] += np.roll(np.pad(thud * much, (0, hoof.shape[1] - len(thud))), at)
     write("gallop", loudness(hoof, -21), ogg=True, quality=2)
 
 
@@ -292,36 +291,6 @@ def effects():
     save = lambda name, x, peak, amount=0.16, space=SMALL, tail=0.45, rate=32000, mono=True: write(
         name, level(wet(x, amount, space, tail), peak), mono=mono, rate=rate)
     for i in range(3):
-        x = t(0.34)
-        hop = np.sin(2 * np.pi * np.cumsum(190 + 260 * (x / 0.34) + 14 * i) / RATE) * env(len(x), 0.012, 0.075)
-        save("jump_%d" % i, hop * 0.5 + sweep(0.34, 500, 1700 + 200 * i, 0.25) * 0.22, -7)
-        save("flip_%d" % i, sweep(0.46, 420 + 60 * i, 2100 + 260 * i, 0.45, 0.28), -9)
-        soft = t(0.40)
-        thump = np.sin(2 * np.pi * np.cumsum(64 + 60 * np.exp(-soft / 0.03) + 5 * i) / RATE) * env(len(soft), 0.004, 0.07)
-        sand = band(noise(0.40), 700, 3600) * env(len(soft), 0.006, 0.075)
-        save("land_%d" % i, thump + sand * 0.42, -5)
-        save("clean_%d" % i, thump * 0.8 + sand * 0.35 + 0.16 * pluck(note(5 + i), 0.40, 0.3), -5)
-        save("perfect_%d" % i, bell(note(15 + [0, 2, 3][i]), 1.7, GLASS), -8, 0.30, HALL, 0.9, 44100, False)
-        # Clay breaking: a hollow knock and small shards.
-        shards = np.zeros(int(0.7 * RATE))
-        for k in range(15):
-            at = int((0.004 + 0.32 * rng.random() ** 1.8) * RATE)
-            f, m = rng.uniform(900, 3300), int(0.09 * RATE)
-            shards[at:at + m] += np.sin(2 * np.pi * f * np.arange(m) / RATE) * np.exp(-np.arange(m) / rng.uniform(250, 900)) * rng.uniform(0.15, 0.6)
-        knock = np.pad(drum(250 + 30 * i, 0.22, 0.3, 2.0), (0, len(shards) - int(0.22 * RATE)))
-        save("pot_%d" % i, knock + band(shards, 500, 4200) * 0.8, -6)
-        save("rock_%d" % i, np.pad(drum(92 + 8 * i, 0.5, 0.8, 2.2), (0, len(shards) - int(0.5 * RATE))) + band(shards, 200, 1300) * 0.9, -5)
-        # A tumble in soft sand, never harsh.
-        x = t(0.95)
-        fall = sum(np.roll(np.pad(drum(58 + 7 * k, 0.4, 0.5, 0.5) * g, (0, len(x) - int(0.4 * RATE))), int(at * RATE))
-                   for k, (at, g) in enumerate(((0.0, 1.0), (0.21 + 0.02 * i, 0.55), (0.40, 0.3))))
-        save("crash_%d" % i, fall + band(noise(0.95), 260, 1700) * env(len(x), 0.012, 0.24) * 0.55, -5, 0.2)
-        cloth = band(noise(0.42), 250, 1500) * env(int(0.42 * RATE), 0.004, 0.045)
-        x = t(0.42)
-        spring = np.sin(2 * np.pi * np.cumsum(150 + 190 * (1 - np.exp(-x / 0.09)) + 10 * i) / RATE) * env(len(x), 0.004, 0.11)
-        save("awning_%d" % i, spring + cloth * 0.6, -6)
-        save("rope_on_%d" % i, pluck(note(3 + i), 0.9, 0.7) * 0.8, -8, 0.25)
-        save("splash_%d" % i, band(noise(0.6), 450, 3000 + 300 * i) * env(int(0.6 * RATE), 0.02, 0.13), -8)
         x = t(0.07)
         save("tap_%d" % i, np.sin(2 * np.pi * (520 + 40 * i) * x) * env(len(x), 0.002, 0.014), -12, 0.12, SMALL, 0.2)
     for i in range(10):
@@ -406,33 +375,10 @@ def adventure():
         # A taut string that parts: a bright twang sliding up, then air.
         twang = np.sin(2 * np.pi * np.cumsum(620 + 60 * i + 1500 * np.exp(-x / 0.05)) / RATE) * env(len(x), 0.001, 0.07)
         save("cut_%d" % i, twang + 0.6 * band(noise(0.55), 2500, 8000) * env(len(x), 0.001, 0.03) + 0.4 * pluck(note(12 + i), 0.55, 0.9), -5, 0.25)
-        thump = np.sin(2 * np.pi * np.cumsum(44 + 85 * np.exp(-x / 0.035) + 3 * i) / RATE) * env(len(x), 0.003, 0.13)
-        save("thud_%d" % i, thump * 1.3 + band(noise(0.55), 180, 1500) * env(len(x), 0.004, 0.10) * 0.8, -2, 0.22)
-        rustle = band(noise(0.55), 1200, 5200) * env(len(x), 0.01, 0.09) * (1 + 0.6 * np.sin(2 * np.pi * 31 * x))
-        boing = np.sin(2 * np.pi * np.cumsum(120 + 170 * (1 - np.exp(-x / 0.10)) + 9 * i) / RATE) * env(len(x), 0.004, 0.10)
-        save("hay_%d" % i, rustle * 0.9 + boing * 0.7, -6)
-        planks = np.zeros(int(0.6 * RATE))
-        for k in range(5):
-            at = int((0.0 if k == 0 else rng.uniform(0.02, 0.3)) * RATE)
-            hit = drum(rng.uniform(170, 420), 0.2, 0.15, 2.6) * (1.0 if k == 0 else rng.uniform(0.2, 0.6))
-            planks[at:at + len(hit)] += hit[: len(planks) - at]
-        save("wood_%d" % i, planks, -5, 0.2)
-        crack = np.zeros(int(0.5 * RATE))
-        for k in range(9):
-            at = int(rng.random() ** 1.4 * 0.36 * RATE)
-            tick = band(rng.standard_normal(1400), 350, 2600) * np.exp(-np.arange(1400) / rng.uniform(120, 420))
-            crack[at:at + 1400] += tick * rng.uniform(0.3, 1.0)
-        save("crack_%d" % i, crack, -7, 0.2)
         save("whoosh_%d" % i, sweep(0.62, 300 + 40 * i, 2700 + 300 * i, 0.42, 0.20), -4, 0.2)
     x = t(0.75)
     slide = np.sin(2 * np.pi * np.cumsum(820 * np.exp(-x / 0.45)) / RATE) * env(len(x), 0.002, 0.18)
     save("snap", slide * 0.7 + 0.8 * band(noise(0.75), 1800, 7000) * env(len(x), 0.001, 0.02) + 0.5 * pluck(note(3), 0.75, 0.6), -5, 0.25)
-    ruins = np.pad(drum(62, 0.8, 0.7, 2.0), (0, int(0.4 * RATE)))
-    for k in range(12):
-        at = int(rng.random() * 0.8 * RATE)
-        hit = drum(rng.uniform(70, 190), 0.25, 0.5, 2.2) * rng.uniform(0.2, 0.6)
-        ruins[at:at + len(hit)] += hit
-    save("rubble", ruins, -4, 0.25, HALL, 0.8)
     # The lasso: three turns through the air, then a whip of rope.
     spin = np.zeros(int(1.0 * RATE))
     for k in range(4):
@@ -443,8 +389,6 @@ def adventure():
     save("lasso_throw", sweep(0.5, 420, 3000, 0.35, 0.22), -6, 0.2)
     x = t(0.4)
     save("lasso_hit", np.sin(2 * np.pi * np.cumsum(260 - 150 * x / 0.4) / RATE) * env(len(x), 0.003, 0.08) + band(noise(0.4), 500, 2400) * env(len(x), 0.003, 0.05), -4)
-    laugh = tuple((0.05 + 0.19 * k, 0.17 + 0.19 * k, "a", "a") for k in range(6))
-    save("laugh", crowd(laugh, 1.35, 2, 105, 135), -7, 0.3, HALL, 0.8)
     # A shell horn opens a duel, a rising call announces each strike.
     x = t(1.9)
     glide = 1 - 0.12 * np.exp(-x / 0.12)
@@ -463,6 +407,84 @@ def adventure():
         a = int(at * RATE)
         win[a:a + len(hit)] += hit * 1.2
     save("victory", win, -6, 0.35, HALL, 1.0, 32000)
+
+
+def touch():
+    """Everything she touches, lands on, breaks or says."""
+    save = lambda name, x, peak, amount=0.10, space=SMALL, tail=0.30, rate=32000, mono=True: write(
+        name, level(wet(x, amount, space, tail), peak), mono=mono, rate=rate)
+    for i in range(3):
+        save("perfect_%d" % i, bell(note(15 + [0, 2, 3][i]), 1.7, GLASS), -8, 0.30, HALL, 0.9, 32000, False)
+        # Pushing off: the board pats the sand, grains fly, cloth follows.
+        save("jump_%d" % i, g.mix(0.42, (0.0, 0.8, g.thump(0.16, 118 + 9 * i, 0.5, 0.030)), (0.0, 0.55, g.puff(0.30, 700, 900, 6000, 0.004, 0.05)), (0.05, 0.5, g.cloth(0.34, 3))), -6)
+        save("flip_%d" % i, g.mix(0.56, (0.0, 1.0, g.cloth(0.52, 4 + i, 260, 3000)), (0.0, 0.45, sweep(0.5, 300 + 40 * i, 1300 + 130 * i, 0.45, 0.24))), -8)
+        save("land_%d" % i, g.mix(0.75, (0.0, 1.0, g.thump(0.30, 66 + 6 * i, 0.9, 0.055)), (0.0, 0.75, g.puff(0.45, 1700, 500, 4200, 0.006, 0.07)), (0.07, 0.35, g.puff(0.62, 420, 1800, 8000, 0.10, 0.16))), -4)
+        save("clean_%d" % i, g.mix(0.80, (0.0, 0.8, g.thump(0.28, 74 + 5 * i, 0.6, 0.045)), (0.0, 0.6, g.puff(0.55, 1500, 900, 6500, 0.012, 0.12)), (0.0, 0.30, pluck(note(5 + i), 0.5, 0.3))), -5)
+        save("thud_%d" % i, g.mix(0.95, (0.0, 1.0, g.thump(0.45, 47 + 4 * i, 1.4, 0.10, 0.6)), (0.0, 0.7, g.puff(0.6, 2600, 260, 3000, 0.008, 0.12)), (0.12, 0.35, g.puff(0.8, 700, 1500, 7000, 0.14, 0.2))), -2, 0.16)
+        # A tumble: three bodies' weight, cloth, and sand raining down after it.
+        save("crash_%d" % i, g.mix(1.5, (0.0, 1.0, g.thump(0.4, 55 + 5 * i, 1.0, 0.09, 0.6)), (0.0, 0.7, g.puff(0.9, 3200, 300, 4200, 0.02, 0.22)), (0.20 + 0.03 * i, 0.6, g.thump(0.3, 74, 0.6, 0.06)),
+                                        (0.24, 0.45, g.cloth(0.4, 3)), (0.43 + 0.02 * i, 0.35, g.thump(0.25, 88, 0.5, 0.05)), (0.35, 0.35, g.puff(1.1, 900, 1700, 8000, 0.2, 0.28))), -4)
+        shards = [(0.01 + 0.42 * rng.random() ** 1.6, rng.uniform(0.12, 0.55), g.knock(rng.uniform(900, 2900), 0.14, g.CLAY, 0.5)) for _ in range(17)]
+        save("pot_%d" % i, g.mix(0.85, (0.0, 1.0, g.knock(300 + 35 * i, 0.3, g.CLAY, 1.0)), (0.0, 0.3, g.puff(0.3, 500, 1500, 7000, 0.004, 0.05)), *shards), -5)
+        gravel = [(0.01 + 0.40 * rng.random() ** 1.5, rng.uniform(0.15, 0.6), g.knock(rng.uniform(260, 1100), 0.10, g.WOOD, 0.9)) for _ in range(16)]
+        save("rock_%d" % i, g.mix(0.8, (0.0, 1.0, g.thump(0.3, 105 + 8 * i, 0.5, 0.05, 0.8)), (0.0, 0.5, g.puff(0.5, 1500, 400, 3500, 0.004, 0.09)), *gravel), -4)
+        save("awning_%d" % i, g.mix(0.55, (0.0, 0.8, g.cloth(0.30, 1, 150, 2000)), (0.0, 1.0, g.thump(0.34, 132 + 11 * i, -0.35, 0.07, 0.3)), (0.12, 0.5, g.cloth(0.4, 4))), -5)
+        save("rope_on_%d" % i, g.mix(0.95, (0.0, 0.6, pluck(note(3 + i), 0.9, 0.7)), (0.0, 0.9, g.knock(210 + 20 * i, 0.2, g.WOOD, 0.8)), (0.0, 0.4, g.cloth(0.25, 2, 700, 4000))), -7, 0.15)
+        save("splash_%d" % i, g.mix(0.75, (0.0, 0.5, g.thump(0.2, 130, 0.6, 0.04)), (0.0, 1.0, g.puff(0.7, 1500, 500, 4200, 0.02, 0.15, (2.0, 7.0)))), -7)
+        save("hay_%d" % i, g.mix(0.75, (0.0, 1.0, g.cloth(0.7, 7, 1300, 7500)), (0.0, 0.8, g.thump(0.3, 98 + 8 * i, 0.4, 0.05))), -5)
+        planks = [(0.0 if k == 0 else rng.uniform(0.03, 0.34), 1.0 if k == 0 else rng.uniform(0.25, 0.7), g.knock(rng.uniform(170, 430), 0.25, g.WOOD, 0.7)) for k in range(6)]
+        save("wood_%d" % i, g.mix(0.7, *planks), -5)
+        splits = [(0.36 * rng.random() ** 1.3, rng.uniform(0.25, 1.0), g.knock(rng.uniform(420, 1500), 0.06, g.WOOD, 1.2)) for _ in range(14)]
+        save("crack_%d" % i, g.mix(0.5, *splits), -6)
+        save("pat_%d" % i, g.mix(0.30, (0.0, 1.0, g.thump(0.14, 150 + 15 * i, 0.4, 0.022)), (0.0, 0.7, g.puff(0.24, 500, 900, 5200, 0.004, 0.035))), -9)
+        save("knock_%d" % i, g.knock(330 + 45 * i, 0.3, g.CLAY, 0.8), -8)
+        save("tick_%d" % i, g.mix(0.14, (0.0, 1.0, g.knock(1500 + 420 * i, 0.09, g.WOOD, 0.8)), (0.0, 0.4, g.puff(0.12, 200, 2500, 8000, 0.003, 0.02))), -12, 0.05, SMALL, 0.1)
+        save("spray_%d" % i, g.puff(0.95, 900 + 200 * i, 1500, 8500, 0.10 + 0.05 * i, 0.17), -11, 0.05)
+        save("lick_%d" % i, g.mix(0.4, (0.0, 1.0, g.puff(0.36, 700, 380, 1900, 0.10, 0.09, (2.0, 6.0)))) , -9)
+        save("goat_%d" % i, g.bleat([205, 260, 390][i], [0.75, 0.6, 0.5][i]), -9, 0.35, HALL, 0.5, 24000)
+        save("dog_%d" % i, g.mix(0.75, (0.0, 1.0, g.bark(290 + 20 * i)), (0.27 + 0.05 * i, 0.8, g.bark(275 + 15 * i))), -9, 0.3, HALL, 0.4, 24000)
+        save("wings_%d" % i, g.mix(0.9, *[(0.085 * k * (1 + 0.04 * k), 1.0 - 0.09 * k, g.cloth(0.07, 1, 250, 3200)) for k in range(9)]), -10, 0.15)
+    falling = [(0.75 * rng.random(), rng.uniform(0.2, 0.7), g.knock(rng.uniform(130, 700), 0.2, g.WOOD, 0.8)) for _ in range(26)]
+    save("rubble", g.mix(1.5, (0.0, 1.0, g.thump(0.6, 58, 0.8, 0.14, 0.9)), (0.0, 0.6, g.puff(1.2, 3000, 250, 3800, 0.03, 0.3)), *falling), -4, 0.18, HALL, 0.6)
+    save("plop", g.mix(0.35, (0.0, 1.0, g.thump(0.2, 320, -0.45, 0.035, 0.1)), (0.02, 0.5, g.puff(0.3, 500, 1200, 6500, 0.01, 0.05))), -7)
+    save("bonk", g.mix(0.4, (0.0, 1.0, g.knock(415, 0.35, ((1, 1.0, 0.06), (1.51, 0.5, 0.04), (2.4, 0.3, 0.02)), 0.4))), -6)
+    save("twang", g.mix(1.0, (0.0, 1.0, pluck(note(2), 0.9, 0.9)), (0.05, 0.6, g.cloth(0.3, 2, 500, 3500))), -7)
+    x = t(0.9)
+    save("squeak", np.sin(2 * np.pi * np.cumsum(760 + 260 * np.sin(2 * np.pi * 1.1 * x) + 30 * np.sin(2 * np.pi * 27 * x)) / RATE) * np.sin(np.pi * x / 0.9) ** 2 * (0.6 + 0.4 * np.sin(2 * np.pi * 27 * x)) + 0.05 * noise(0.9) * np.sin(np.pi * x / 0.9), -15)
+    x = t(1.5)
+    away = np.sin(2 * np.pi * np.cumsum(1150 * np.exp(-x / 1.25)) / RATE) * np.sin(np.pi * np.clip(x / 1.1, 0, 1)) ** 0.5 * (1 - x / 1.5)
+    save("drop", g.mix(2.0, (0.0, 0.5, away), (1.55, 1.0, g.thump(0.3, 70, 0.4, 0.05)), (1.56, 0.6, g.puff(0.4, 700, 700, 3500, 0.02, 0.08))), -10, 0.5, HALL, 0.8)
+    save("camel_grunt", g.voice(0.8, ((0, 92), (0.3, 118), (1, 78)), ((0, "m"), (0.3, "o"), (0.7, "@"), (1, "m")), ((0, 0.2), (0.2, 1), (0.8, 0.8), (1, 0)), 0.25, 0.72, 0.5), -7, 0.2)
+    temple = bell(392, 3.0, ((0.5, 0.7, 0.22), (1, 1.0, 0.19), (1.19, 0.5, 0.15), (1.99, 0.5, 0.10), (2.76, 0.25, 0.06)), 0.0)
+    save("temple", band(temple, 100, 1500), -14, 1.4, HALL, 1.2, 22050, False)
+    voices()
+
+
+# Pitch and size of the throat of each rider.
+PEOPLE = {"mira": (305, 1.0), "kabir": (165, 0.86), "tara": (262, 0.96), "dadi": (196, 0.95)}
+
+
+def voices():
+    """Every rider has a voice, but no words: the same feelings, four throats."""
+    save = lambda name, x, peak: write(name, level(wet(x, 0.10, SMALL, 0.2), peak), mono=True, rate=24000)
+    for who, (p, size) in PEOPLE.items():
+        for i in range(2):
+            k = 1 + 0.06 * i
+            save("%s_hup_%d" % (who, i), g.voice(0.20, ((0, p * 0.95 * k), (0.4, p * 1.35 * k), (1, p * 1.15 * k)), ((0, "@"), (0.4, "a" if i else "o"), (1, "u")), ((0, 0.2), (0.25, 1), (0.7, 0.7), (1, 0)), 0.22, size), -9)
+            save("%s_whoa_%d" % (who, i), g.voice(0.85 + 0.15 * i, ((0, p * 1.0), (0.35, p * (1.75 + 0.2 * i)), (0.6, p * 1.5), (1, p * 0.95)), ((0, "u"), (0.3, "o"), (0.75, "a"), (1, "@")), ((0, 0.1), (0.2, 0.9), (0.7, 1), (1, 0)), 0.14, size), -8)
+            save("%s_oof_%d" % (who, i), g.voice(0.30, ((0, p * 1.3 * k), (0.3, p * 1.05), (1, p * 0.62)), ((0, "@"), (0.4, "u"), (1, "u")), ((0, 0.7), (0.1, 1), (0.5, 0.5), (1, 0)), 0.55, size), -8)
+        ha = []
+        for k in range(5):
+            f = p * (1.62 - 0.10 * k + 0.05 * rng.standard_normal())
+            ha.append((0.03 + 0.165 * k + 0.012 * k * k * 0.5, 1.0 - 0.13 * k, g.voice(0.14, ((0, f * 1.06), (1, f * 0.88)), ((0, "@"), (0.3, "a"), (1, "@")), ((0, 0.15), (0.3, 1), (1, 0)), 0.45, size)))
+        save("%s_laugh" % who, g.mix(1.05, *ha), -9)
+        save("%s_spit" % who, g.mix(0.36, (0.0, 0.8, g.puff(0.10, 900, 1600, 7000, 0.004, 0.018)), (0.14, 1.0, g.puff(0.13, 1100, 1300, 6500, 0.004, 0.024)), (0.13, 0.3, g.voice(0.12, ((0, p), (1, p * 0.8)), ((0, "u"), (1, "@")), ((0, 1), (1, 0)), 0.4, size))), -12)
+        save("%s_sneeze" % who, g.mix(1.0, (0.0, 0.45, g.voice(0.42, ((0, p * 1.1), (1, p * 1.7)), ((0, "@"), (1, "a")), ((0, 0.1), (0.8, 0.8), (1, 0)), 0.7, size)), (0.52, 1.0, g.puff(0.3, 2600, 1500, 7500, 0.008, 0.06)), (0.52, 0.8, g.voice(0.26, ((0, p * 1.8), (1, p)), ((0, "i"), (0.4, "u"), (1, "u")), ((0, 1), (1, 0)), 0.5, size))), -8)
+    for i in range(3):
+        guard = g.voice(0.8, ((0, 118), (0.3, 165 + 12 * i), (0.55, 130), (0.7, 175), (1, 110)), ((0, "e"), (0.45, "@"), (0.55, "o"), (1, "e")), ((0, 0.3), (0.2, 1), (0.48, 0.15), (0.6, 1), (1, 0)), 0.15, 0.84, 0.15)
+        save("guard_%d" % i, guard, -9)
+    ha = [(0.05 + 0.20 * k, 1.0 - 0.1 * k, g.voice(0.17, ((0, 150 - 6 * k), (1, 118)), ((0, "@"), (0.3, "a"), (1, "@")), ((0, 0.1), (0.3, 1), (1, 0)), 0.3, 0.84)) for k in range(6)]
+    save("laugh", g.mix(1.4, *ha), -7)
 
 
 def reed(freq, seconds):
@@ -511,6 +533,7 @@ music()
 loops()
 effects()
 adventure()
+touch()
 big_moments()
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".wav")))
 print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".wav"))]), total / 1048576))

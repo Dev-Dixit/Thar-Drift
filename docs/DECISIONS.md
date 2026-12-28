@@ -83,3 +83,7 @@ Where these disagree with decisions 1 to 23, these win.
 62. **Sun, shade and rim come from the soft edge every shape already has.** Its corners store where outwards is, so no new pictures and no second pass are needed.
 63. **The animals beside the track are only pictures.** The simulation does not know them, they keep 9 m before and 5 m behind every danger, and dusty colours keep them from looking like something to jump over.
 64. **One wind for everything.** The same gusts move kite, scarf, hair, grass, flags, washing and dust.
+65. **Sand is made of single grains, not recordings.** CC0 downloads were blocked or declined (the list is in `docs/AUDIO_SOURCES.md`), so the second way of the spec was taken.
+66. **Two players take turns with every sliding layer** at random places. That removes the loop itself instead of hiding it.
+67. **The `audio` check now looks for the sand layers** instead of the single `sand` loop, which no longer exists. It asks for more than before: three layers at once, a different mix at every speed, a sound for every moment of a fall.
+68. **Falls into a ravine, into the storm and caught by a guard have no thud at the start,** because nothing hits the ground at that moment.

@@ -35,6 +35,6 @@ Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release
 - [x] **D4** Funny, believable falls
 - [x] **D5** Light and shadows
 - [x] **D6** A living world
-- [ ] **D7** Sound that is not synthetic, version 1.3.0
+- [x] **D7** Sound that is not synthetic, version 1.3.0
 
 Before pictures of 1.2.0 are taken with the same `tools/shots.sh` from commit `26f5158`.

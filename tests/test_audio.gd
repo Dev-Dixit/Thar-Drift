@@ -33,6 +33,23 @@ func _run() -> void:
 		expect(Sound.EVENTS.has(type), "no sound for event %s" % SimEvents.Type.keys()[type])
 	for name: String in ["jump", "flip", "clean", "perfect", "flower", "pot", "crash", "land"]:
 		expect((sound._streams[name] as Array).size() >= 3, name + " has fewer than 3 variations")
+	# Every speed has its own mix of sand, and it is really heard.
+	var mix: SandMix = SandMix.new()
+	var before_level: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+	for speed: float in [6.0, 12.0, 20.0, 31.0]:
+		mix.update(1.0, speed, 0.2, 0.0)
+		var sum: float = 0.0
+		var other: float = 0.0
+		for i: int in SandMix.NAMES.size():
+			sum += mix.level[i]
+			other += absf(mix.level[i] - before_level[i])
+		expect(sum > 0.5, "the board is silent at %.0f m/s" % speed)
+		expect(other > 0.3, "sand at %.0f m/s sounds like slower sand" % speed)
+		before_level = mix.level.duplicate()
+	mix.update(1.0, 25.0, 0.2, 0.8)
+	expect(mix.level[SandMix.Layer.CARVE] > 0.3, "a turn does not scrape")
+	for what: String in Sound.CUES:
+		expect(sound._streams.has(Sound.CUES[what][0]) or sound._streams.has("mira_" + str(Sound.CUES[what][0]).substr(1)), "no sound for %s in a fall" % what)
 	var bytes: int = 0
 	for file: String in DirAccess.get_files_at(FOLDER):
 		if file.ends_with(".ogg") or file.ends_with(".wav"):
@@ -53,7 +70,10 @@ func _run() -> void:
 		game._released = bot.released
 		game._held = bot.held
 		game.tick(1.0 / 60.0)
-		sand = sand or (sound._loops["sand"] as AudioStreamPlayer).playing
+		var layers: int = 0
+		for name: String in SandMix.NAMES:
+			layers += 1 if (sound._loops[name] as AudioStreamPlayer).playing else 0
+		sand = sand or layers >= 3
 		pooled = pooled or sound._next != before
 	expect(sand, "the board makes no sound on sand")
 	expect(pooled, "no effect was played")
@@ -80,6 +100,8 @@ func _run() -> void:
 		game.tick(1.0 / 60.0)
 	for name: String in sound._loops:
 		expect(not (sound._loops[name] as AudioStreamPlayer).playing, name + " plays although muted")
+	for name: String in sound._second:
+		expect(not (sound._second[name] as AudioStreamPlayer).playing, name + " (second player) plays although muted")
 	for p: AudioStreamPlayer in sound.music._pool:
 		expect(not p.playing or p.volume_db < -70.0, "music plays although muted")
 	game.queue_free()

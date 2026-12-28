@@ -1,5 +1,7 @@
 # Working rules for Thar Drift
 
+`DETAIL_SPEC.md` (version 4, steps D0 to D7) builds on the two below and wins over both.
+
 `UPGRADE_SPEC.md` (version 3) builds on `GAME_SPEC.md` (version 2). Where they disagree, the upgrade wins. Read `PROGRESS.md` first after any interruption.
 
 **Direction:** in a normal ride, when in doubt, choose the option that gives the player a decision, a risk or a surprise. Only Calm ride keeps the gentle style of version 1.
@@ -27,9 +29,10 @@
 - **Errors do not fail the command:** Godot can print `SCRIPT ERROR` and exit 0, or hang. Wrap every command in `timeout` and search the output for `SCRIPT ERROR`, `SHADER ERROR` and `ERROR:`.
 - `cannot connect to daemon at tcp:5037` during export is harmless. Ignore only that line.
 - **Screenshots need a screen:** `xvfb-run -a godot --audio-driver Dummy ...`. `--headless` draws nothing.
+- **Nested constants:** `const X: Array[PackedFloat32Array] = [[...]]` prints right but typed reads give 0. Use one flat array.
 - **First-use stutter:** draw every shader, particle and material once behind the loading screen.
 - **Banding:** wide gradients need noise dithering in the shader.
 - **Memory:** pools, nothing new per frame during a run. No RefCounted cycles (they leak).
 - **Branding:** our own boot splash, icon and web page, never the Godot ones.
 - Commit `.import` and `.uid` files, ignore `.godot/`.
-- Audio: baked files only, no `AudioStreamGenerator`, no bus effects.
+- Audio: `tools/make_audio.py` and `tools/grains.py`, sources in `docs/AUDIO_SOURCES.md`. After changing levels record with `tools/listen.sh` and check with `tools/check_repeat.py`. Baked files only, no `AudioStreamGenerator`, no bus effects.

@@ -1024,6 +1024,10 @@ func _play_caught(view: RiderView) -> void:
 		# The guard shouts. The camel has made a friend.
 		camel_x = p[Joint.HIP].x - 2.35 * _z
 		camel_reach = _after(1.15, 1.6)
+		if _once(3, 0.55):
+			cue.emit("guard")
+		if _once(4, 1.95):
+			cue.emit("guard")
 		if t >= 0.9:
 			var lick: float = maxf(sin((t - 1.75) * 8.0), 0.0) * _after(1.7, 1.8) * (1.0 - _after(2.85, 2.95))
 			_sit(0.26 * lick - 0.05, Vector2(-0.30, 0.42), Vector2(0.30, 0.42).lerp(Vector2(0.02, -0.30), _after(2.95, 3.1)), 0.09 * _after(0.9, 1.2))
