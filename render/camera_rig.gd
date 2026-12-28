@@ -6,6 +6,11 @@ extends RefCounted
 ## Every danger must be seen for 1.2 seconds. The camera works out where she will
 ## be this much later, slope and speed included, so it needs no wide reserve.
 const SEE_AHEAD: float = 1.31
+## A danger that will need its warning soon is fetched into the picture this
+## early, so staying close over empty sand never costs a warning.
+const FETCH: float = 1.55
+## The same at top speed, where there is no room to spare.
+const FETCH_FAST: float = 1.36
 ## Her height standing on the board, in metres.
 const TALL: float = 2.75
 ## She is never smaller than this part of the picture height (20:9 and wider).
@@ -16,6 +21,8 @@ const EARLY: float = 0.6
 const CLOSE_TIME: float = 0.9
 ## The same after a high flight or a slowdown.
 const BACK_TIME: float = 0.22
+## In the air it waits: she may come down much faster than she went up.
+const BACK_TIME_AIR: float = 0.6
 const SHAKE_TIME: float = 0.14
 
 ## Centre of the view in metres, and the visible width in metres.
@@ -78,16 +85,16 @@ func bottom() -> float:
 	return y + height() * 0.5
 
 
-## The place she reaches in SEE_AHEAD seconds, rolling down what lies ahead.
-func _reach(terrain: Terrain, rx: float, ry: float, vx: float) -> float:
+## The place she reaches in this many seconds, rolling down what lies ahead.
+func _reach(terrain: Terrain, rx: float, ry: float, vx: float, see: float) -> float:
 	var px: float = rx
 	# A landing can make her faster in one moment, so that is counted already.
 	var v: float = vx + minf((terrain.y_at(rx) - ry) * 0.8, 2.4)
 	for i: int in 7:
 		var s: float = terrain.slope_at(px)
 		var flat: float = 1.0 / (1.0 + s * s)
-		v = clampf(v + _tuning.gravity * _tuning.slope_pull * s * flat * SEE_AHEAD / 7.0 * 0.8, vx * 0.95, _tuning.speed_max)
-		px += v * SEE_AHEAD / 7.0
+		v = clampf(v + _tuning.gravity * _tuning.slope_pull * s * flat * see / 7.0 * 0.8, vx * 0.95, _tuning.speed_max)
+		px += v * see / 7.0
 	return px
 
 
@@ -95,7 +102,8 @@ func _reach(terrain: Terrain, rx: float, ry: float, vx: float) -> float:
 func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	_pace = lerpf(_pace, vx, 0.06)
 	var ground: float = terrain.y_at(rx)
-	var far: float = _reach(terrain, rx, ry, vx) + 0.6
+	var far: float = _reach(terrain, rx, ry, vx, SEE_AHEAD) + 0.6
+	var fetch: float = _reach(terrain, rx, ry, vx, lerpf(FETCH, FETCH_FAST, smoothstep(23.0, 29.0, vx))) + 0.6
 	var ahead: float = 1.0 - _rider_at()
 	var wide: float = maxf(_tuning.cam_width_min, (far - rx) / ahead)
 	# Highest and lowest things that must stay visible.
@@ -117,6 +125,8 @@ func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	for e: Element in terrain.elements:
 		if e.x0 > next:
 			break
+		if e.x0 > far and e.x0 < fetch and e.is_hazard():
+			wide = maxf(wide, minf((e.x0 + 0.6 - rx) / ahead, TALL / lerpf(0.16, SMALLEST, smoothstep(22.0, 26.0, vx)) * aspect))
 		if e.x1 > rx and e.is_hazard():
 			must = maxf(must, terrain.y_at(maxf(e.x0, rx)) + 0.4)
 		if e.x0 < far and e.kind == Element.Kind.RIVAL and not e.used and e.hand.x > rx:
@@ -155,9 +165,10 @@ func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> void:
 	pursued = move_toward(pursued, 1.0 if terrain.pursued else 0.0, dt * 0.45)
 	aim(terrain, rx, ry, vx)
-	var smooth: float = _tuning.cam_smooth
+	# A big launch lifts her faster than an easy camera can follow.
+	var smooth: float = _tuning.cam_smooth * lerpf(1.0, 0.55, smoothstep(0.8, 4.0, terrain.y_at(rx) - ry))
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
-	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if interest > 0.0 else BACK_TIME
+	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if interest > 0.0 else BACK_TIME_AIR if terrain.y_at(rx) - ry > 0.8 else BACK_TIME
 	var state: Vector2 = _damp(width, goal_width, _width_v, width_smooth, dt)
 	width = state.x
 	_width_v = state.y

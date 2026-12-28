@@ -19,7 +19,7 @@ height is measured by `tests/test_detail.gd`.
 
 **Round 3.** The whole spread measured instead of the middle.
 - Weak: only 73% of normal riding was between 16 and 20%; the camera went wide for empty sand, for the guard, and came back slowly after a flight.
-- Changed: below 23 m/s only dangers may widen the picture, she moves less to the middle in a chase, the camera closes in faster. Now 97% is in the range, and the check asks for the range itself.
+- Changed: below 23 m/s only dangers may widen the picture, she moves less to the middle in a chase, the camera closes in faster. That cost a warning (1.13 s), so dangers are now fetched into the picture early. Result: 97% in the range, never under 16.1% after half a second, shortest warning 1.22 s, and the check asks for the range itself.
 
 ## D2 Riders with character
 

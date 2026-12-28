@@ -111,7 +111,7 @@ func _height() -> void:
 		inside += 1 if part >= 0.16 and part <= 0.2005 else 0
 	var share: float = 100.0 * float(inside) / float(normal.size())
 	expect(share >= 95.0, "she is between 16 and 20%% for only %.1f%% of normal riding" % share)
-	expect(settled >= 0.155, "she is only %.1f%% after half a second of normal riding" % (settled * 100.0))
+	expect(settled >= 0.16, "she is only %.1f%% after half a second of normal riding" % (settled * 100.0))
 	expect(fastest[0] >= 0.11, "she is only %.1f%% at top speed" % (fastest[0] * 100.0))
 	expect(float(small) / float(frames) < 0.03, "she is under 11%% for %.1f%% of the ride" % (100.0 * float(small) / float(frames)))
 	var close: CameraRig = CameraRig.new(tuning)
