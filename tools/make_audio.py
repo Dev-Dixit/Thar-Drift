@@ -535,5 +535,9 @@ effects()
 adventure()
 touch()
 big_moments()
+# A leftover import file would make Godot believe that the old sound still exists.
+for f in os.listdir(OUT):
+    if f.endswith(".import") and not os.path.exists(os.path.join(OUT, f[:-7])):
+        os.remove(os.path.join(OUT, f))
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".wav")))
 print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".wav"))]), total / 1048576))

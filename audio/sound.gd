@@ -120,6 +120,7 @@ var _row_time: float = 0.0
 var _master: int = 0
 var _sand: SandMix = SandMix.new()
 var _second: Dictionary = {}
+var _to_start: Array[AudioStreamPlayer] = []
 var _left: Dictionary = {}
 var _tick_wait: float = 1.0
 var _bell_wait: float = 7.0
@@ -148,12 +149,14 @@ func _init() -> void:
 		p.stream = stream
 		_loops[name] = p
 		_levels[name] = 0.0
+		_to_start.append(p)
 		add_child(p)
 		if NEVER_AGAIN.has(name):
 			var other: AudioStreamPlayer = AudioStreamPlayer.new()
 			other.stream = stream
 			_second[name] = other
-			_left[name] = 0.0
+			_left[name] = _rng.randf_range(3.0, 7.0)
+			_to_start.append(other)
 			add_child(other)
 	music = MusicPlayer.new()
 	add_child(music)
@@ -281,6 +284,7 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	_master = run.duel.variant
 	if resting or not awake:
 		return
+	_start_next()
 	var rider: RiderSim = run.rider
 	var speed: float = clampf(rider.speed / 34.0, 0.0, 1.0) if riding else 0.0
 	var high: float = clampf((run.terrain.y_at(rider.x) - rider.y) / 14.0, 0.0, 1.0)
@@ -345,40 +349,53 @@ func _around(dt: float, run: RunSim, riding: bool, slope: float, night: float, q
 			play("temple", -15.0, 0.0)
 
 
-## Moves the volume smoothly and stops loops nobody can hear.
+## Every loop is started once and then only paused and continued. Looking for a
+## place inside an .ogg file takes up to 18 ms, far too long during a ride.
+## One per frame, so the title screen does not notice.
+func _start_next() -> void:
+	if _to_start.is_empty():
+		return
+	var p: AudioStreamPlayer = _to_start.pop_back()
+	p.volume_db = -80.0
+	p.play(_rng.randf_range(0.0, p.stream.get_length() - 0.1))
+	p.stream_paused = true
+
+
+func _hold(p: AudioStreamPlayer, on: bool) -> void:
+	if p.stream_paused != on:
+		p.stream_paused = on
+
+
+## Moves the volume smoothly and holds loops nobody can hear.
 func _loop(dt: float, name: String, wanted: float, pitch: float, quickness: float, is_effect: bool = true) -> void:
-	var p: AudioStreamPlayer = _loops[name]
-	var now: float = move_toward(float(_levels[name]), wanted, dt * quickness)
+	var before: float = _levels[name]
+	if before == 0.0 and wanted <= 0.0:
+		return
+	var now: float = move_toward(before, wanted, dt * quickness)
 	_levels[name] = now
+	var p: AudioStreamPlayer = _loops[name]
 	var heard: float = now * (gain(effects_volume) if is_effect else 1.0)
-	var twice: bool = _second.has(name)
-	if heard < QUIET:
-		if p.playing:
-			p.stop()
-		if twice and (_second[name] as AudioStreamPlayer).playing:
-			(_second[name] as AudioStreamPlayer).stop()
+	var next: AudioStreamPlayer = _second.get(name)
+	if heard < QUIET or not _to_start.is_empty():
+		_hold(p, true)
+		if next != null:
+			_hold(next, true)
 		return
-	var length: float = p.stream.get_length()
+	_hold(p, false)
 	p.pitch_scale = pitch
-	if not p.playing:
-		p.volume_db = linear_to_db(heard)
-		p.play(_rng.randf_range(0.0, length - 0.1) if is_effect else 0.0)
-		if twice:
-			_left[name] = _rng.randf_range(3.0, 7.0)
-	if not twice:
+	if next == null:
 		p.volume_db = linear_to_db(heard)
 		return
-	var next: AudioStreamPlayer = _second[name]
 	var left: float = float(_left[name]) - dt
-	if left < FADE and not next.playing:
-		# At least a quarter of the recording away from where we are now.
-		next.play(fposmod(p.get_playback_position() + length * _rng.randf_range(0.25, 0.75), length))
-	var part: float = clampf(left / FADE, 0.0, 1.0)
-	p.volume_db = linear_to_db(maxf(heard * sqrt(part), 0.00001))
-	next.volume_db = linear_to_db(maxf(heard * sqrt(1.0 - part), 0.00001))
-	next.pitch_scale = pitch
+	if left < FADE:
+		# The other one goes on where it stopped at its last turn. The turns are
+		# of random length, so the two never meet in the same way again.
+		_hold(next, false)
+		next.pitch_scale = pitch
+		next.volume_db = linear_to_db(maxf(heard * sqrt(1.0 - clampf(left / FADE, 0.0, 1.0)), 0.00001))
+	p.volume_db = linear_to_db(maxf(heard * sqrt(clampf(left / FADE, 0.0, 1.0)), 0.00001))
 	if left <= 0.0:
-		p.stop()
+		_hold(p, true)
 		_loops[name] = next
 		_second[name] = p
 		left = _rng.randf_range(3.5, 9.0)
@@ -390,10 +407,12 @@ func rest(on: bool) -> void:
 	resting = on
 	for p: AudioStreamPlayer in _pool:
 		p.stream_paused = on
-	for name: String in _loops:
-		(_loops[name] as AudioStreamPlayer).stream_paused = on
-	for name: String in _second:
-		(_second[name] as AudioStreamPlayer).stream_paused = on
+	if on:
+		# The next frame of the game continues the loops that are needed.
+		for name: String in _loops:
+			(_loops[name] as AudioStreamPlayer).stream_paused = true
+		for name: String in _second:
+			(_second[name] as AudioStreamPlayer).stream_paused = true
 	music.rest(on)
 
 

@@ -92,6 +92,7 @@ func _run() -> void:
 	sound.update(5.0, game.run, true, false)
 	expect(sound.music.notes_played == step, "the music plays on in the background")
 	sound.rest(false)
+	game.tick(1.0 / 60.0)
 	expect(not (sound._loops["wind"] as AudioStreamPlayer).stream_paused, "sound does not come back")
 	# Both sliders at zero: nothing audible is left.
 	game._on_action("music", 0.0)

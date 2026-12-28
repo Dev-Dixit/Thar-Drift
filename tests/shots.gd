@@ -98,12 +98,7 @@ func _riding() -> void:
 		await _search(72, 1, 2, "wall_run", func() -> bool: return game.run.rider.state == RiderSim.State.WALL and game.run.rider.state_time > 0.5)
 		await _save("wall")
 	if _mine("awning"):
-		for s: int in 30:
-			await _ride(75 + s, 1, 1, 0)
-			while game.run.rider.x < 1800.0 and not _just_bounced() and game.run.rider.state != RiderSim.State.CRASH:
-				_one(true)
-			if _just_bounced():
-				break
+		await _search(75, 1, 1, "awning_hop", _just_bounced)
 		await _save("awning")
 	if _mine("ravine"):
 		await _ride(76, 1, 0, 0)

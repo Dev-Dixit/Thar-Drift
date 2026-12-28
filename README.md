@@ -83,7 +83,7 @@ Every number that shapes the feel is in `content/tuning.json`, with its allowed 
 
 Try values live on a real phone: tap the top-left corner five times quickly, or add `?debug=1` to the web address. The panel has sliders, seed, region, time of day, weather, frame rate and draw calls. **Copy values** puts a complete `tuning.json` on the clipboard. Run `verify.sh` after changing it, the bot tells you if the game got unfair.
 
-Audio is baked by `python3 tools/make_audio.py` (sand, cloth and voices in `tools/grains.py`, see `docs/AUDIO_SOURCES.md`). `bash tools/listen.sh mix out.wav` records what the game really plays, `tools/check_repeat.py` looks for loops, icons and splash by `python3 tools/make_images.py`.
+Audio is baked by `python3 tools/make_audio.py` (sand, cloth and voices in `tools/grains.py`, see `docs/AUDIO_SOURCES.md`). `bash tools/listen.sh mix out.wav` records what the game really plays, and `tools/check_repeat.py` looks for loops. Icons and splash are made by `python3 tools/make_images.py`.
 
 ## Export
 

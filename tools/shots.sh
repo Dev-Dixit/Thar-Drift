@@ -4,10 +4,10 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 mkdir -p shots build
 rm -f build/shots_*.log
-PARTS=${SHOT_PARTS:-3}
+PARTS=${SHOT_PARTS:-4}
 ONLY=""; [ $# -gt 0 ] && { ONLY="--only=$(IFS=,; echo "$*")"; [ $# -lt $PARTS ] && PARTS=$#; for n in "$@"; do rm -f "shots/$n.png"; done; } || rm -f shots/*.png
 for p in $(seq 0 $((PARTS - 1))); do
-  LP_NUM_THREADS=2 timeout 420 xvfb-run -a -s "-screen 0 2000x1300x24" godot --audio-driver Dummy --path . --resolution 1600x720 \
+  LP_NUM_THREADS=1 timeout 420 xvfb-run -a -s "-screen 0 2000x1300x24" godot --audio-driver Dummy --path . --resolution 1600x720 \
     -s tests/shots.gd -- --part=$p --parts=$PARTS $ONLY >build/shots_$p.log 2>&1 &
 done
 wait

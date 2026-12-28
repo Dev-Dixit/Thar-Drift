@@ -3,25 +3,26 @@
 # Importing must finish before anything else touches the project.
 job import 120 godot --headless --path . --import
 wait "${PIDS[import]}"
-want scripts && sim scripts 60 -s tests/test_scripts.gd
-if want unit || want flip || want forgiveness; then sim movement 60 -s tests/test_movement.gd; fi
-want determinism && sim determinism 60 -s tests/test_movement.gd -- --only=determinism
-if want terrain; then
-  sim terrain_a 120 -s tests/test_terrain.gd -- --from=0 --to=100
-  sim terrain_b 120 -s tests/test_terrain.gd -- --from=100 --to=200
-fi
-want detail && sim detail 100 -s tests/test_detail.gd
-want again && sim again 60 -s tests/test_again.gd
-want moments && sim moments 100 -s tests/test_moments.gd
+# The long ones start first.
 if want avoidable; then
   sim avoidable_a 200 -s tests/test_avoidable.gd -- --from=0 --runs=20
   sim avoidable_b 200 -s tests/test_avoidable.gd -- --from=20 --runs=20
 fi
 want fun && sim fun 300 -s tests/fun_report.gd
-want unit && sim audio 100 -s tests/test_audio.gd
-want performance && sim memory 200 -s tests/test_performance.gd -- --part=memory
-if want saves; then sim saves_write 60 -s tests/test_saves.gd -- --phase=write; fi
 if want bot || want variety; then sim bot 120 -s tests/test_bot.gd; fi
+want moments && sim moments 100 -s tests/test_moments.gd
+want performance && sim memory 200 -s tests/test_performance.gd -- --part=memory
+want detail && sim detail 100 -s tests/test_detail.gd
+want unit && sim audio 100 -s tests/test_audio.gd
+if want terrain; then
+  sim terrain_a 120 -s tests/test_terrain.gd -- --from=0 --to=100
+  sim terrain_b 120 -s tests/test_terrain.gd -- --from=100 --to=200
+fi
+want scripts && sim scripts 60 -s tests/test_scripts.gd
+if want unit || want flip || want forgiveness; then sim movement 60 -s tests/test_movement.gd; fi
+want determinism && sim determinism 60 -s tests/test_movement.gd -- --only=determinism
+want again && sim again 60 -s tests/test_again.gd
+if want saves; then sim saves_write 60 -s tests/test_saves.gd -- --phase=write; fi
 wait
 # Screen, export and Chrome jobs come after the simulations, to share the
 # processors fairly.

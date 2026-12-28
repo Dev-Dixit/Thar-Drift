@@ -12,9 +12,12 @@ declare -A PIDS
 
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 
-# job <name> <seconds> <command...>: run in the background, log to a file
+# job <name> <seconds> <command...>: run in the background, log to a file.
+# At most one per processor, so a time limit measures the check and not the queue.
+CORES=$(nproc)
 job() {
   local name=$1 limit=$2; shift 2
+  while [ "$(jobs -rp | wc -l)" -ge "$CORES" ]; do wait -n; done
   ( timeout "$limit" "$@" >"$OUT/$name.log" 2>&1; echo "EXIT $?" >>"$OUT/$name.log" ) &
   PIDS[$name]=$!
 }

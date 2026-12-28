@@ -61,7 +61,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 func _init() -> void:
 	_rng.randomize()
-	for entry: Array in [["pluck", 13, "ogg"], ["low", 5, "ogg"], ["flute", 8, "ogg"], ["phrase", 2, "ogg"], ["reed", 8, "ogg"], ["drum_low", 3, "wav"], ["drum_high", 3, "wav"]]:
+	for entry: Array in [["pluck", 13, "ogg"], ["low", 5, "ogg"], ["flute", 8, "ogg"], ["phrase", 2, "ogg"], ["reed", 8, "ogg"], ["drum_low", 3, "ogg"], ["drum_high", 3, "wav"]]:
 		var list: Array[AudioStream] = []
 		for i: int in int(entry[1]):
 			list.append(load("%s%s_%d.%s" % [FOLDER, entry[0], i, entry[2]]))
