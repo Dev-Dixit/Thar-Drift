@@ -696,6 +696,7 @@ func _title(time: int = 0) -> void:
 	game._held_time = time
 	while game.mode == Game.Mode.LOADING:
 		game.tick(1.0 / 60.0)
+	game.sound.rest(true)
 	game.ui.story.close()
 	_idle(3.0)
 

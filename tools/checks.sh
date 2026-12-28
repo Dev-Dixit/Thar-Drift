@@ -23,13 +23,13 @@ if want unit || want flip || want forgiveness; then sim movement 60 -s tests/tes
 want determinism && sim determinism 60 -s tests/test_movement.gd -- --only=determinism
 want again && sim again 60 -s tests/test_again.gd
 if want saves; then sim saves_write 60 -s tests/test_saves.gd -- --phase=write; fi
-wait
-# Screen, export and Chrome jobs come after the simulations, to share the
-# processors fairly.
-if want screenshots; then job screenshots 300 bash tools/shots.sh; fi
+# The export checks fill the processors that the simulations leave free.
 if want android; then job android 200 bash tools/check_android.sh; fi
 if want web; then job web 240 bash tools/check_web.sh; fi
+wait
 if want saves; then sim saves_read 90 -s tests/test_saves.gd -- --phase=read; fi
+# This one uses all processors by itself.
+if want screenshots; then job screenshots 300 bash tools/shots.sh; fi
 wait
 # Real time matters for these, so they run together and nothing else does.
 want flow && small flow 150 -s tests/test_flow.gd
