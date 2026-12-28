@@ -87,3 +87,5 @@ Where these disagree with decisions 1 to 23, these win.
 66. **Two players take turns with every sliding layer** at random places. That removes the loop itself instead of hiding it.
 67. **The `audio` check now looks for the sand layers** instead of the single `sand` loop, which no longer exists. It asks for more than before: three layers at once, a different mix at every speed, a sound for every moment of a fall.
 68. **Falls into a ravine, into the storm and caught by a guard have no thud at the start,** because nothing hits the ground at that moment.
+69. **Sliding loops are paused, not started again.** Starting inside an .ogg file took up to 18 ms in one frame. Now every loop is started once on the title screen and only paused and continued afterwards.
+70. **The checks run at most one per processor, and the menu check no longer draws.** Before, time limits measured the queue and the speed test measured the drawing of its neighbour. No limit, button or rule changed. The menus themselves are still drawn by `tools/shots.sh`.

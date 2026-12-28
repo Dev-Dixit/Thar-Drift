@@ -12,6 +12,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# Nobody looks at these pictures: tools/shots.sh draws every menu. Without
+	# drawing, the speed test beside this one has the processors for itself.
+	RenderingServer.render_loop_enabled = false
 	await open_game(PATH)
 	await until(func() -> bool: return game.mode == Game.Mode.TITLE, 20.0)
 	await wait(0.8)
