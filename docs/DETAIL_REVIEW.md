@@ -138,4 +138,5 @@ Judged by spectrograms, loudness and a repeat test, never by ear.
 **Round 3.** Recorded again.
 - Weak: the board was too loud next to the music and too deep at full speed.
 - Changed: 3 dB less board, less rumble at 32 m/s.
-- Now: likeness 0.05 at 17 m/s and 0.21 at 7 m/s over 60 seconds. From slow to fast the high grains rise by 20 dB and the low rumble by 16.
+- Also: starting a loop inside its file cost up to 18 ms in one frame. Loops are now paused and continued instead.
+- Now: likeness 0.05 at 17 m/s and 0.10 at 7 m/s over 60 seconds, at a loudness of -26 and -28 dB. From slow to fast the high grains rise by 23 dB and the low rumble by 15.

@@ -688,7 +688,6 @@ func _fresh_game() -> void:
 	game.auto_pause = false
 	game.next_seed = 12
 	root.add_child(game)
-	game.sound.rest(true)
 	game.set_process(false)
 
 
