@@ -650,7 +650,7 @@ func _face(dt: float, neck: Vector2, nod: float) -> void:
 		Mood.DELIGHTED:
 			eyes = Figure.Bone.HAPPY
 			mouth = Figure.Bone.OPEN
-			brow = Vector2(-0.022, -0.10)
+			brow = Vector2(-0.040, -0.10)
 			wide = 1.15
 		Mood.SCARED:
 			mouth = Figure.Bone.OPEN
@@ -663,7 +663,7 @@ func _face(dt: float, neck: Vector2, nod: float) -> void:
 			brow = Vector2(-0.020, -0.24)
 		Mood.PROUD:
 			eyes = Figure.Bone.HAPPY
-			brow = Vector2(-0.026, 0.05)
+			brow = Vector2(-0.040, 0.05)
 			wide = 1.28
 		Mood.ANNOYED:
 			mouth = Figure.Bone.GRIM
@@ -673,11 +673,13 @@ func _face(dt: float, neck: Vector2, nod: float) -> void:
 		eyes = Figure.Bone.SHUT
 	_brow = _brow.lerp(brow, 1.0 - exp(-18.0 * dt))
 	_mouth = lerpf(_mouth, wide, 1.0 - exp(-20.0 * dt))
+	# Laughing eyes need no brows: from afar both together look like sunglasses.
+	var brows: float = 0.0 if eyes == Figure.Bone.HAPPY else 1.0
 	for k: int in [Figure.Bone.EYES, Figure.Bone.SHUT, Figure.Bone.HAPPY, Figure.Bone.SPIRAL] as Array[int]:
 		_on_face(k, neck, nod, Vector2.ZERO, 0.0, (big if k == Figure.Bone.EYES else 1.0) if k == eyes else 0.0, Figure.EYE_N)
 	_on_face(Figure.Bone.PUPILS, neck, nod, _gaze, 0.0, 1.0 if eyes == Figure.Bone.EYES else 0.0, Figure.EYE_N)
-	_on_face(Figure.Bone.BROW_N, neck, nod, Figure.EYE_N + Vector2(-0.002, (-0.080 if kind != "bun" else -0.094) + _brow.x), _brow.y, 1.0, Vector2.ZERO)
-	_on_face(Figure.Bone.BROW_F, neck, nod, Figure.EYE_F + Vector2(-0.004, (-0.076 if kind != "bun" else -0.090) + _brow.x), -_brow.y, 1.0, Vector2.ZERO)
+	_on_face(Figure.Bone.BROW_N, neck, nod, Figure.EYE_N + Vector2(-0.002, (-0.080 if kind != "bun" else -0.094) + _brow.x), _brow.y, brows, Vector2.ZERO)
+	_on_face(Figure.Bone.BROW_F, neck, nod, Figure.EYE_F + Vector2(-0.004, (-0.076 if kind != "bun" else -0.090) + _brow.x), -_brow.y, brows, Vector2.ZERO)
 	for k: int in [Figure.Bone.SMILE, Figure.Bone.OPEN, Figure.Bone.GRIM] as Array[int]:
 		_on_face(k, neck, nod, Figure.MOUTH, 0.0, _mouth if k == mouth else 0.0, Vector2.ZERO)
 

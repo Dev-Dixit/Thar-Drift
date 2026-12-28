@@ -71,7 +71,7 @@ func refresh(profile: Profile) -> void:
 		var mine: bool = profile.rider == entry["id"]
 		button.disabled = mine or not open_now
 		button.text = "Riding" if mine else "Ride" if open_now else "Level %d" % int(entry["level"])
-		(_cards[i]["stage"] as Control).modulate = Color.WHITE if open_now else Color(1, 1, 1, 0.45)
+		(_cards[i]["stage"] as Control).modulate = Color.WHITE if open_now else Color(0.74, 0.68, 0.80, 0.92)
 
 
 func tick(dt: float) -> void:

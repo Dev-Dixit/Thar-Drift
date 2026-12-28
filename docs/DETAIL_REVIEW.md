@@ -40,6 +40,14 @@ height is measured by `tests/test_detail.gd`.
 - Changed: brows stay on the face, shorter skirt, golden rims.
 - Now: braid and flying scarf (Mira), drum and turban tail (Kabir), tall with a bun and a map (Tara), small with a stick and a shawl (Dadi) can be told apart by shape alone.
 
+**Round 3.** Next to 1.2.0 once more, at the size of the game.
+- Weak: when she laughs, brows and closed eyes became one dark bar, like sunglasses; Tara and Dadi were so faded on the Riders screen that nobody could see whom to unlock.
+- Changed: thinner, lower laughing eyes; locked riders are shaded instead of transparent.
+
+**Round 4.**
+- Weak: the raised brows still melted into her hair.
+- Changed: no brows while the eyes laugh. Forehead, bindi and eyes are separate now.
+
 ## D3 Movement with weight
 
 **Before:** she stood on the board like a figure on a cake; a landing moved her knees for 0.1 seconds.
@@ -115,6 +123,14 @@ height is measured by `tests/test_detail.gd`.
 - Weak: the splash of a landing flew off as one block; two herds of goats came one after the other; legs of the children looked like one stump.
 - Changed: every grain has its own forward speed; the order of the lists; feet further apart.
 - Good: the dog that races her at golden hour while a cat watches, the peacock that opens his fan, the pots that sway on the carrier's head.
+
+**Round 3.** All of them at riding size. In 1.2.0 this sand was empty.
+- Weak: lizard, gerbils, beetle, chicks and butterflies were specks.
+- Changed: the small ones are drawn 1.15 to 1.7 times larger, their shadows too.
+
+**Round 4.** The same, enlarged.
+- Weak: on a slope the chicks at the end of the row sank into the sand.
+- Changed: everyone in a group finds the sand below their own feet.
 
 | Who | What they do when she comes |
 |---|---|

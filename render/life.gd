@@ -25,6 +25,8 @@ const SHY: Dictionary = {
 	"carrier": 9.0, "butterflies": 6.0, "eagle": 14.0, "cat": 8.0, "hens": 9.0, "children": 16.0,
 	"washing": 1.0, "tea": 8.0, "peacock": 12.0, "heron": 9.0, "fireflies": 5.0,
 }
+## The small ones are drawn larger than life, or nobody would see them.
+const BIG: Dictionary = {"lizard": 1.7, "gerbils": 1.5, "beetle": 1.6, "hens": 1.35, "butterflies": 1.45, "cat": 1.25, "dog": 1.15}
 const WIDE: Dictionary = {"washing": 3.6, "goats": 2.6, "children": 2.6, "hens": 1.8, "gerbils": 1.8, "tea": 1.6}
 const TALL: Dictionary = {"washing": 1.6, "goats": 1.0, "children": 1.3, "hens": 0.5, "gerbils": 0.4, "tea": 1.2, "carrier": 2.4, "peacock": 1.0, "dog": 0.7, "cat": 0.5, "heron": 1.2, "lizard": 0.1, "beetle": 0.3}
 
@@ -108,7 +110,7 @@ func awake(at_least: float) -> Vector2:
 func cast(shadows: Shadows) -> void:
 	for i: int in POOL:
 		if _nodes[i].visible and TALL.has(_kind[i]):
-			shadows.standing(_x[i], WIDE.get(_kind[i], 0.9), float(TALL[_kind[i]]), Shadows.Look.BLOB, 0.7)
+			shadows.standing(_x[i], float(WIDE.get(_kind[i], 0.9)) * _nodes[i].scale.x, float(TALL[_kind[i]]) * _nodes[i].scale.x, Shadows.Look.BLOB, 0.7)
 		elif _nodes[i].visible and _kind[i] == "eagle":
 			shadows.flying(_x[i], 4.0, 2.0, 0.2, 0.8)
 
@@ -139,7 +141,7 @@ func _settle(terrain: Terrain, i: int, n: int, night: float) -> void:
 	_woke[i] = NEVER
 	_nodes[i].mesh = _meshes[kind]
 	_nodes[i].rotation = 0.0
-	_nodes[i].scale = Vector2.ONE
+	_nodes[i].scale = Vector2.ONE * float(BIG.get(kind, 1.0))
 	_nodes[i].set_lift(1.0 if kind == "fireflies" else 0.0)
 	for k: int in Puppet.MAX_BONES:
 		_nodes[i].set_bone(k, Vector2.ZERO, 0.0)
@@ -164,6 +166,14 @@ func _is_free(terrain: Terrain, x: float, wide: float) -> bool:
 func _stand(i: int, terrain: Terrain, tilt: float) -> void:
 	_nodes[i].position = Vector2(_x[i], terrain.y_at(_x[i]) + 0.05)
 	_nodes[i].rotation = atan(terrain.slope_at(_x[i])) * tilt
+
+
+## How far below the middle the sand is at this place of a group, in its own
+## turned and scaled measure. So everyone in it stands on the ground.
+func _sand(i: int, terrain: Terrain, x: float) -> float:
+	var p: Puppet = _nodes[i]
+	var spot: Vector2 = p.position + Vector2(x * p.scale.x, 0.0).rotated(p.rotation)
+	return (terrain.y_at(spot.x) + 0.05 - spot.y) / p.scale.y
 
 
 ## Runs along the ground, but never into a gap.
@@ -237,12 +247,12 @@ func _pose(i: int, dt: float, terrain: Terrain, rider: RiderSim, at: Vector2) ->
 				if t > 1.2 + 0.3 * float(k):
 					gone = 1.0 - 0.45 * smoothstep(1.2 + 0.3 * float(k), 1.6 + 0.3 * float(k), t)
 				var bob: float = 0.05 * maxf(sin(c * 1.7 + float(k) * 2.0), 0.0)
-				p.set_bone(k, Vector2(-0.85 + 0.80 * float(k), -0.10 - bob + 0.62 * gone), 0.10 * sin(c * 0.9 + float(k)), [1.0, 1.15, 0.85][k])
+				p.set_bone(k, Vector2(-0.85 + 0.80 * float(k), _sand(i, terrain, -0.85 + 0.80 * float(k)) - 0.10 - bob + 0.62 * gone), 0.10 * sin(c * 0.9 + float(k)), [1.0, 1.15, 0.85][k])
 		"beetle":
 			_stand(i, terrain, 1.0)
 			var push: float = 0.35 if t < 0.0 else 1.6
 			_run(i, terrain, -dt * push)
-			var roll: float = _x[i] / 0.19
+			var roll: float = _x[i] / (0.19 * float(BIG["beetle"]))
 			p.set_bone(0, Vector2(-0.20, -0.20), roll)
 			p.set_bone(1, Vector2(0.12, -0.17), 0.30 + 0.05 * sin(c * 9.0))
 			for k: int in 3:
@@ -374,7 +384,8 @@ func _hens(p: Puppet, i: int, dt: float, terrain: Terrain, t: float, c: float) -
 	for k: int in 4:
 		var f: float = float(k)
 		var hop: float = 0.12 * absf(sin(c * 5.0 + f * 1.7)) * (0.25 + hurry)
-		p.set_bone(2 + k, Vector2(-0.45 - 0.33 * f + 0.15 * sin(c * 0.8 + f * 2.0), -hop), 0.35 * maxf(sin(c * 3.0 + f * 1.4), 0.0) * (1.0 - hurry))
+		var x: float = -0.45 - 0.33 * f + 0.15 * sin(c * 0.8 + f * 2.0)
+		p.set_bone(2 + k, Vector2(x, _sand(i, terrain, x) + 0.04 - hop), 0.35 * maxf(sin(c * 3.0 + f * 1.4), 0.0) * (1.0 - hurry))
 
 
 func _children(p: Puppet, i: int, dt: float, terrain: Terrain, rider: RiderSim, t: float, c: float) -> void:

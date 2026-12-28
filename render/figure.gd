@@ -523,8 +523,8 @@ func _face() -> void:
 	line(PackedVector2Array([EYE_N + Vector2(-0.042, -0.002), EYE_N + Vector2(0.0, 0.016), EYE_N + Vector2(0.040, -0.002)]), 0.016, 0.016, lash)
 	line(PackedVector2Array([EYE_F + Vector2(-0.024, -0.002), EYE_F + Vector2(0.0, 0.014), EYE_F + Vector2(0.024, -0.002)]), 0.014, 0.014, lash)
 	s.tag = Bone.HAPPY
-	line(PackedVector2Array([EYE_N + Vector2(-0.044, 0.014), EYE_N + Vector2(0.0, -0.022), EYE_N + Vector2(0.042, 0.014)]), 0.019, 0.019, lash)
-	line(PackedVector2Array([EYE_F + Vector2(-0.026, 0.012), EYE_F + Vector2(0.0, -0.020), EYE_F + Vector2(0.026, 0.012)]), 0.017, 0.017, lash)
+	line(PackedVector2Array([EYE_N + Vector2(-0.042, 0.020), EYE_N + Vector2(-0.004, -0.014), EYE_N + Vector2(0.032, 0.020)]), 0.014, 0.014, lash)
+	line(PackedVector2Array([EYE_F + Vector2(-0.018, 0.018), EYE_F + Vector2(0.004, -0.012), EYE_F + Vector2(0.026, 0.018)]), 0.013, 0.013, lash)
 	s.tag = Bone.SPIRAL
 	for eye: Vector2 in [EYE_N, EYE_F] as Array[Vector2]:
 		var r: float = 0.050 if eye == EYE_N else 0.038
