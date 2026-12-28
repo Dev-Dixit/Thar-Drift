@@ -3,9 +3,15 @@ extends RefCounted
 ## Decides what part of the world is on screen. Pure numbers, no nodes, so the
 ## fairness tests can use exactly the camera the player sees.
 
-## More than the 1.2 seconds of warning that every danger must give, because the
-## picture widens a moment later than she speeds up.
-const SEE_AHEAD: float = 1.56
+## Every danger must be seen for 1.2 seconds. The camera works out where she will
+## be this much later, slope and speed included, so it needs no wide reserve.
+const SEE_AHEAD: float = 1.31
+## Her height standing on the board, in metres.
+const TALL: float = 2.75
+## She is never smaller than this part of the picture height (20:9 and wider).
+const SMALLEST: float = 0.1145
+const EARLY: float = 0.6
+const CLOSE_TIME: float = 0.9
 const SHAKE_TIME: float = 0.14
 
 ## Centre of the view in metres, and the visible width in metres.
@@ -31,6 +37,11 @@ var _offset_v: float = 0.0
 var _dip: float = 0.0
 var _dip_v: float = 0.0
 var _shake: float = 0.0
+var _pace: float = 0.0
+var _breath: float = 0.0
+var _breath_time: float = 0.0
+## 0 to 1 while she lies in the sand: the camera wants to see what happens.
+var interest: float = 0.0
 var _tuning: Tuning
 
 
@@ -44,7 +55,7 @@ func height() -> float:
 
 ## The width that is drawn, a touch closer during a kick.
 func shown_width() -> float:
-	return width * (1.0 - 0.06 * _kick)
+	return width * (1.0 - 0.09 * _kick + 0.022 * _breath)
 
 
 func left() -> float:
@@ -63,50 +74,74 @@ func bottom() -> float:
 	return y + height() * 0.5
 
 
+## The place she reaches in SEE_AHEAD seconds, rolling down what lies ahead.
+func _reach(terrain: Terrain, rx: float, ry: float, vx: float) -> float:
+	var px: float = rx
+	# A landing can make her faster in one moment, so that is counted already.
+	var v: float = vx + minf((terrain.y_at(rx) - ry) * 0.8, 2.4)
+	for i: int in 7:
+		var s: float = terrain.slope_at(px)
+		var flat: float = 1.0 / (1.0 + s * s)
+		v = clampf(v + _tuning.gravity * _tuning.slope_pull * s * flat * SEE_AHEAD / 7.0 * 0.8, vx * 0.95, _tuning.speed_max)
+		px += v * SEE_AHEAD / 7.0
+	return px
+
+
 ## Works out where the camera wants to be, for a rider at this place and speed.
 func aim(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
-	var lead: float = 1.0 - _rider_at()
-	var fast: float = smoothstep(15.0, _tuning.speed_max, vx)
-	var wide: float = lerpf(_tuning.cam_width_min, _tuning.cam_width_max, fast)
+	_pace = lerpf(_pace, vx, 0.06)
 	var ground: float = terrain.y_at(rx)
-	var lifted: float = clampf(ground - ry - 2.0, 0.0, 14.0)
-	wide += lifted * 1.1
-	wide = maxf(wide, (vx * SEE_AHEAD + 3.0) / lead)
+	var far: float = _reach(terrain, rx, ry, vx) + 0.6
+	var ahead: float = 1.0 - _rider_at()
+	var wide: float = maxf(_tuning.cam_width_min, (far - rx) / ahead)
 	# Highest and lowest things that must stay visible.
-	var high: float = ry - 5.2
-	var low: float = ground + 1.6
+	var high: float = ry - TALL - 0.6
+	var low: float = maxf(ground, ry) + 0.7
 	var middle: float = 0.0
-	for i: int in 4:
-		var ahead: float = terrain.y_at(rx + vx * SEE_AHEAD * float(i + 1) * 0.25)
-		low = maxf(low, ahead + 1.2)
-		high = minf(high, ahead - 2.5)
-		middle += ahead * 0.25
-	# The strings and kites of rivals ahead belong in the picture too.
+	for i: int in 5:
+		var there: float = terrain.y_at(lerpf(rx, far + vx * EARLY * 0.5, float(i + 1) * 0.2))
+		low = maxf(low, there + 0.4)
+		high = minf(high, there - 2.2)
+		middle += there * 0.2
+	# The strings and kites of rivals ahead belong in the picture too, as far
+	# as she does not become too small for them.
+	var biggest: float = TALL / SMALLEST
+	var wish: float = high
+	var must: float = ry + 0.7
+	# The picture needs a moment to move, so it starts on what comes next.
+	var next: float = far + vx * EARLY
 	for e: Element in terrain.elements:
-		if e.x0 > rx + vx * SEE_AHEAD + 4.0:
+		if e.x0 > next:
 			break
-		if e.kind == Element.Kind.RIVAL and not e.used and e.hand.x > rx:
-			high = minf(high, e.kite.y - 1.2)
-	high = minf(high, duel_y - 1.2)
-	var need: float = (low - high) * aspect / 0.87
-	wide = maxf(wide, need)
-	goal_width = lerpf(wide, _tuning.cam_width_rest, title)
-	var tall: float = goal_width / aspect
+		if e.x1 > rx and e.is_hazard():
+			must = maxf(must, terrain.y_at(maxf(e.x0, rx)) + 0.4)
+		if e.x0 < far and e.kind == Element.Kind.RIVAL and not e.used and e.hand.x > rx:
+			wish = minf(wish, e.kite.y - 0.9)
+	wish = minf(wish, duel_y - 0.9)
+	high = minf(high, maxf(wish, low - biggest * 0.95))
+	# Dangers always fit, empty sand only while she stays big enough.
+	var tall: float = maxf(maxf(wide / aspect, (must - high) / 0.95), minf((low - high) / 0.95, biggest))
+	goal_width = lerpf(tall * aspect, _tuning.cam_width_rest, maxf(title, interest))
+	tall = goal_width / aspect
 	# Rest with the lowest needed sand near the bottom: more sky, less ground.
-	var calm_y: float = maxf(low - tall * 0.33, minf(ry - tall * 0.16, middle))
+	var calm_y: float = maxf(low - tall * 0.36, minf(ry - tall * 0.13, middle))
 	calm_y = minf(calm_y, ry - tall * 0.02)
-	var y_low: float = low - tall * 0.45
-	var y_high: float = high + tall * 0.42
-	goal_y = clampf(calm_y, minf(y_low, y_high), maxf(y_low, y_high)) if y_low <= y_high else (low + high) * 0.5
-	goal_y = lerpf(goal_y, ry - tall * 0.16, title)
+	var y_low: float = low - tall * 0.475
+	var y_high: float = high + tall * 0.475
+	# If not all the sand fits, her head and the dangers come first.
+	goal_y = clampf(calm_y, minf(y_low, y_high), y_high)
+	goal_y = lerpf(goal_y, ry - tall * 0.13, maxf(title, interest))
 
 
 ## Jump straight to the goal, only used when a new world is loaded.
 func snap(terrain: Terrain, rx: float, ry: float, vx: float) -> void:
+	_pace = vx
 	aim(terrain, rx, ry, vx)
 	width = goal_width
 	_offset = goal_y - ry
 	pursued = 0.0
+	interest = 0.0
+	_breath = 0.0
 	_width_v = 0.0
 	_offset_v = 0.0
 	_kick = 0.0
@@ -118,18 +153,26 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 	aim(terrain, rx, ry, vx)
 	var smooth: float = _tuning.cam_smooth
 	# Widening is quicker than closing in, so nothing dangerous is ever hidden.
-	var width_smooth: float = smooth * (0.78 if goal_width > width else 2.6)
+	var width_smooth: float = smooth * 0.40 if goal_width > width and interest <= 0.0 else CLOSE_TIME if width < TALL / SMALLEST * aspect or interest > 0.0 else 0.22
 	var state: Vector2 = _damp(width, goal_width, _width_v, width_smooth, dt)
 	width = state.x
 	_width_v = state.y
-	state = _damp(_offset, goal_y - ry, _offset_v, smooth, dt)
+	state = _damp(_offset, goal_y - ry, _offset_v, smooth * 0.52, dt)
 	_offset = state.x
 	_offset_v = state.y
 	_dip_v += (-_dip * 90.0 - _dip_v * 15.0) * dt
 	_dip += _dip_v * dt
 	_shake = maxf(_shake - dt, 0.0)
-	_kick = lerpf(_kick, 0.0, 1.0 - exp(-9.0 * dt))
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-5.0 * dt))
+	_breath_time += dt
 	_place(rx, ry)
+
+
+## Long glides let the picture breathe, a fall makes the camera curious.
+func feel(dt: float, gliding: bool, fallen: bool) -> void:
+	var swell: float = 0.0 if reduced_motion or not gliding else sin(_breath_time * 1.5)
+	_breath = lerpf(_breath, swell, 1.0 - exp(-1.6 * dt))
+	interest = move_toward(interest, 0.92 if fallen else 0.0, dt * (1.1 if fallen else 2.5))
 
 
 func follow_chase(dt: float, active: bool) -> void:
@@ -137,8 +180,8 @@ func follow_chase(dt: float, active: bool) -> void:
 
 
 func _rider_at() -> float:
-	var at: float = lerpf(_tuning.cam_rider_x, 0.37, smoothstep(0.0, 1.0, maxf(chase, pursued)))
-	return lerpf(at, 0.34, title)
+	var at: float = lerpf(_tuning.cam_rider_x, lerpf(0.31, 0.205, smoothstep(19.0, 30.0, _pace)), smoothstep(0.0, 1.0, maxf(chase, pursued)))
+	return lerpf(at, 0.34, smoothstep(0.0, 1.0, maxf(title, interest)))
 
 
 func landing(force: float) -> void:
@@ -163,7 +206,7 @@ func _place(rx: float, ry: float) -> void:
 	y = ry + _offset + _dip
 	# Whatever happens the rider and her head stay inside the picture.
 	var h: float = height()
-	y = clampf(y, ry - h * 0.40, ry - 4.6 + h * 0.48)
+	y = clampf(y, ry - h * 0.44, ry - TALL - 0.5 + h * 0.48)
 	if _shake > 0.0:
 		var k: float = _shake / SHAKE_TIME
 		x += sin(_shake * 170.0) * 0.16 * k

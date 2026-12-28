@@ -195,6 +195,7 @@ func update(dt: float, alpha: float) -> void:
 	camera.aspect = screen.x / screen.y
 	camera.follow_chase(dt, run.chaser.state == ChaserSim.State.CHASE)
 	camera.duel_y = run.duel.kite.y if run.duel.is_active() else 1.0e9
+	camera.feel(dt, rider.state == RiderSim.State.GLIDE, rider.state == RiderSim.State.CRASH)
 	if rider.state == RiderSim.State.CRASH and rider.fall == RiderSim.Fall.RAVINE:
 		camera.update(dt, run.terrain, at.x, minf(at.y, run.terrain.y_at(at.x) + 2.0), 0.0)
 	else:
@@ -239,7 +240,8 @@ func update(dt: float, alpha: float) -> void:
 		_ring.modulate.a = 1.0 - _ring_time / 0.55
 	_show_flowers(left, right)
 	rider_view.update(dt, rider, at, angle, held)
-	kite_view.ceiling = camera.top() + camera.height() * 0.25 if camera.title < 0.5 else -100000.0
+	kite_view.ceiling = camera.top() + 1.15 if camera.title < 0.5 else -100000.0
+	kite_view.edge = camera.left() + 1.3
 	kite_view.update(dt, rider, rider_view.hand, at, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
 	_halo.position = at + Vector2(0, -0.9)
 	_trail(dt, rider, at)
@@ -259,7 +261,7 @@ func _place_layers(dt: float, screen: Vector2) -> void:
 	_shift.x = fposmod(_shift.x + moved * 12.0, 1.0e5)
 	var bounce: float = clampf(_trend_y - camera.y, -9.0, 9.0) * screen.y / LAYER_UNITS
 	# When the view widens, near layers shrink a little more than far ones.
-	var zoom: float = 46.0 / camera.width
+	var zoom: float = 38.0 / camera.width
 	var region: int = run.terrain.region_at(camera.right() + 20.0)
 	for layer: DuneLayer in _layers:
 		var unit: float = screen.y / LAYER_UNITS * lerpf(1.0, zoom, layer.follow * 0.8)

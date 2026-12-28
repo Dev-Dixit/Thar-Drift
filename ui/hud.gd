@@ -1,6 +1,7 @@
 class_name Hud
 extends Screen
-## Distance, marigolds and the current combo. Small, quiet, near the edges.
+## Distance, marigolds and the current combo. Small, quiet, near the edges, and
+## never in the top left, where she and her kite are.
 
 var _distance: Label = Style.label("0 m", 32, Style.CREAM, true)
 var _flowers: Label = Style.label("0", 26)
@@ -93,7 +94,7 @@ func arrange(left_handed: bool) -> void:
 		_bar.remove_child(child)
 	_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for part: Control in ([_pause, _space, _stats] if left_handed else [_stats, _space, _pause]) as Array[Control]:
+	for part: Control in ([_pause, _space, _stats] if left_handed else [_space, _stats, _pause]) as Array[Control]:
 		_bar.add_child(part)
 
 

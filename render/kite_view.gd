@@ -12,6 +12,8 @@ const RIBBON_COLORS: PackedColorArray = [
 var kite_at: Vector2 = Vector2(-4, -4)
 ## The kite stays below this height, so it never hides behind the numbers.
 var ceiling: float = -100000.0
+## And right of this one, inside the picture.
+var edge: float = -100000.0
 var _velocity: Vector2 = Vector2.ZERO
 var _turn: float = 0.0
 var _string: PackedVector2Array = PackedVector2Array()
@@ -201,7 +203,7 @@ func snap(rider_at: Vector2) -> void:
 
 func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int, charge: float, wind: float) -> void:
 	_clock += dt
-	var goal: Vector2 = at + Vector2(-3.7 - rider.speed * 0.045, -4.1 - 0.20 * float(mini(ribbons, 8)))
+	var goal: Vector2 = at + Vector2(-3.0 - rider.speed * 0.02, -4.2 - 0.16 * float(mini(ribbons, 8)))
 	var stiff: float = 34.0
 	if rider.state == RiderSim.State.GLIDE:
 		goal = at + Vector2(-0.35, -3.35)
@@ -213,6 +215,7 @@ func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int
 	var gust: float = 0.35 + 0.65 * wind
 	goal += Vector2(sin(_clock * 1.3) * 0.35 + sin(_clock * 3.1) * 0.12, sin(_clock * 1.9 + 1.0) * 0.30 + sin(_clock * 4.3) * 0.10) * gust
 	goal.y = maxf(goal.y, ceiling)
+	goal.x = maxf(goal.x, edge)
 	# The kite rides in moving air, so follow the rider's speed plus a spring.
 	var carry: Vector2 = Vector2(rider.vx, rider.vy)
 	if rider.state == RiderSim.State.SIT or rider.state == RiderSim.State.CRASH:

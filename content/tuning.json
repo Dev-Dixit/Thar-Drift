@@ -1,8 +1,8 @@
 {
   "gravity":        {"value": 26.0,  "min": 14.0, "max": 40.0},
   "speed_min":      {"value": 12.0,  "min": 6.0,  "max": 16.0},
-  "speed_cruise":   {"value": 19.0,  "min": 14.0, "max": 26.0},
-  "speed_max":      {"value": 36.0,  "min": 28.0, "max": 44.0},
+  "speed_cruise":   {"value": 18.5,  "min": 14.0, "max": 26.0},
+  "speed_max":      {"value": 32.0,  "min": 28.0, "max": 44.0},
   "jump_velocity":  {"value": 12.5,  "min": 8.0,  "max": 18.0},
   "jump_up_blend":  {"value": 0.7,   "min": 0.0,  "max": 1.0},
   "flip_speed":     {"value": 430.0, "min": 240.0,"max": 640.0},
@@ -51,9 +51,8 @@
   "near_gap":       {"value": 0.8,   "min": 0.2,  "max": 1.6},
   "flower_radius":  {"value": 1.35,  "min": 0.6,  "max": 4.0},
   "chaser_speed":   {"value": 21.5,  "min": 14.0, "max": 30.0},
-  "cam_width_rest": {"value": 25.0,  "min": 16.0, "max": 50.0},
-  "cam_width_min":  {"value": 30.0,  "min": 24.0, "max": 60.0},
-  "cam_width_max":  {"value": 64.0,  "min": 40.0, "max": 90.0},
-  "cam_rider_x":    {"value": 0.23,  "min": 0.1,  "max": 0.5},
+  "cam_width_rest": {"value": 20.4,  "min": 16.0, "max": 50.0},
+  "cam_width_min":  {"value": 30.5,  "min": 24.0, "max": 60.0},
+  "cam_rider_x":    {"value": 0.155,  "min": 0.1,  "max": 0.5},
   "cam_smooth":     {"value": 0.38,  "min": 0.1,  "max": 1.2}
 }

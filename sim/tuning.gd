@@ -59,7 +59,6 @@ var bridge_speed: float = 24.0
 var chaser_speed: float = 20.6
 var cam_width_rest: float = 25.0
 var cam_width_min: float = 38.0
-var cam_width_max: float = 64.0
 var cam_rider_x: float = 0.23
 var cam_smooth: float = 0.38
 
