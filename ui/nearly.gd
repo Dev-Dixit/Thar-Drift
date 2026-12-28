@@ -22,7 +22,7 @@ static func line(run: RunSim, profile: Profile, goals: Goals, journey: Journey, 
 	var list: Array = goals.for_level(profile.level)
 	for i: int in list.size():
 		var goal: Dictionary = list[i]
-		if profile.goals_done.has(Goals.id_of(profile.level, i)) or not goal.has("stat"):
+		if profile.goals_done.has(Goals.id_of(goal)) or not goal.has("stat"):
 			continue
 		var wanted: float = Goals.target(goal)
 		var have: float = Goals.progress(goal, stats, profile.totals)

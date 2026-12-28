@@ -85,7 +85,7 @@ func _show() -> void:
 	for i: int in 3:
 		var goal: Dictionary = list[i]
 		var row: Dictionary = _rows[i]
-		var done: bool = past or (not ahead and _profile.goals_done.has(Goals.id_of(_level, i)))
+		var done: bool = past or (not ahead and _profile.goals_done.has(Goals.id_of(goal)))
 		var have: float = Goals.progress(goal, null, _profile.totals) if not ahead else 0.0
 		(row["text"] as Label).text = goal["text"]
 		(row["text"] as Label).modulate.a = 0.75 if ahead else 1.0

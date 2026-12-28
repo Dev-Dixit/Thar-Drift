@@ -380,7 +380,7 @@ func _finish_run() -> void:
 	var list: Array = []
 	var current: Array = goals.for_level(profile.level)
 	for i: int in current.size():
-		list.append([current[i]["text"], profile.goals_done.has(Goals.id_of(profile.level, i))])
+		list.append([current[i]["text"], profile.goals_done.has(Goals.id_of(current[i]))])
 	goals.bank(profile, stats)
 	var best: bool = stats.distance > profile.best_distance and profile.runs > 0
 	var nearly: String = Nearly.line(run, profile, goals, journey, profile.daily_best if is_daily else profile.best_distance)

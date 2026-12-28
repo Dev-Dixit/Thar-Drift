@@ -1,0 +1,41 @@
+{
+	"best_distance": 1567.21221884715,
+	"best_score": 16215,
+	"effects": 0.9,
+	"flowers": 426,
+	"glide_level": 0,
+	"goals_done": [
+		"4-2"
+	],
+	"kite": "patang",
+	"kites": [
+		"patang"
+	],
+	"knows_flip": true,
+	"knows_jump": true,
+	"left_handed": false,
+	"level": 4,
+	"music": 0.8,
+	"pull_level": 0,
+	"reduced_motion": false,
+	"rider": "mira",
+	"runs": 4,
+	"second_chance": false,
+	"totals": {
+		"awnings": 0.0,
+		"distance": 5685.76938188823,
+		"escapes": 0.0,
+		"flips": 27.0,
+		"flowers": 216.0,
+		"glide_seconds": 16.5416666666668,
+		"perfects": 23.0,
+		"pots": 2.0,
+		"ravines": 3.0,
+		"rope_metres": 344.360682584599,
+		"ropes": 8.0,
+		"score": 29600.0,
+		"walls": 1.0
+	},
+	"version": 1,
+	"vibration": true
+}

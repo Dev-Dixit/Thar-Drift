@@ -19,8 +19,17 @@ func for_level(level: int) -> Array:
 	return levels[level - 1] if level <= levels.size() else []
 
 
-static func id_of(level: int, index: int) -> String:
-	return "%d-%d" % [level, index]
+## The permanent name of a goal. Its place in the list may change, this not.
+static func id_of(goal: Dictionary) -> String:
+	return goal["id"]
+
+
+## How many goals of the current level are finished.
+func count_done(profile: Profile) -> int:
+	var count: int = 0
+	for goal: Dictionary in for_level(profile.level):
+		count += int(profile.goals_done.has(id_of(goal)))
+	return count
 
 
 ## How far along a goal is, from 0 to its target.
@@ -54,7 +63,7 @@ func check(profile: Profile, stats: RunStats) -> PackedInt32Array:
 	var fresh: PackedInt32Array = PackedInt32Array()
 	var list: Array = for_level(profile.level)
 	for i: int in list.size():
-		var id: String = id_of(profile.level, i)
+		var id: String = id_of(list[i])
 		if profile.goals_done.has(id):
 			continue
 		if progress(list[i], stats, profile.totals) >= target(list[i]):
@@ -71,7 +80,7 @@ func bank(profile: Profile, stats: RunStats) -> void:
 
 ## Moves on when all three are done. Returns the marigolds earned, or 0.
 func level_up(profile: Profile) -> int:
-	if profile.level > LEVELS or profile.goals_done.size() < 3:
+	if profile.level > LEVELS or count_done(profile) < 3:
 		return 0
 	var reward: int = 40 + profile.level * 15
 	profile.level += 1

@@ -206,7 +206,7 @@ func _goal_units() -> void:
 	expect(plain <= 15, "%d goals only count distance or marigolds" % plain)
 	var profile: Profile = Profile.new()
 	expect(goals.level_up(profile) == 0, "level up without goals")
-	profile.goals_done = ["1-0", "1-1", "1-2"]
+	profile.goals_done = ["travel_400", "first_backflip", "marigolds_15"]
 	expect(goals.level_up(profile) == 55 and profile.level == 2 and profile.goals_done.is_empty(), "level up is wrong")
 	for i: int in 3:
 		profile.glide_level = i

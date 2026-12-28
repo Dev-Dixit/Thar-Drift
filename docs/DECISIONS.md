@@ -67,3 +67,11 @@ Where these disagree with decisions 1 to 23, these win.
 49. **Rocks and pots have a thin light edge.** In front of the festival crowd a pot was just one more colour.
 50. **No new sound files for round 2 beyond the reed, bells and calls.** The sound budget of 12 MB is nearly used, so arriving at a place plays the gong and the crowd that are already there.
 51. **Every stretch of open country begins with what only its landscape has:** fort walls, awnings and ravines, or the water of the gardens. The big moments, duels and chases had pushed them almost out of the game: in 30 long rides not one ordinary fort wall was left. In the same way a piece she has not met in this ride is more likely than one she has.
+
+## Detail round (DETAIL_SPEC.md)
+
+52. **Goals are saved by name, not by place in the list.** Round 2 put new goals between the old ones, so an old "2-2" ticked a goal nobody had done. Saves are version 2 now; old place numbers are dropped, everything else stays.
+53. **Top speed is 32 m/s instead of 36** and "Reach 34 m/s" became "Reach 30 m/s". With 1.2 seconds of warning, 36 m/s needs a picture so wide that she is under 11% of it. Close up, 32 looks faster than 36 did.
+54. **The camera works out where she will be** instead of keeping a fixed reserve: it rolls her down the coming slope and shows that far. Empty sand may leave the picture when it has to, a danger never.
+55. **In a high flight she may be smaller than 11%,** for about 1.5% of a ride: 15 to 20 m above falling ground the danger below must still be seen in time, and that is worth more.
+56. **Distance and marigolds moved to the right,** next to the pause button (left-handed: as before, mirrored). With the closer camera she and her kite live in the top left.

@@ -208,7 +208,7 @@ func _routes() -> void:
 func _nearly() -> void:
 	var goals: Goals = Goals.new()
 	var profile: Profile = Profile.new()
-	profile.goals_done = ["1-0", "1-1", "1-2"]
+	profile.goals_done = ["travel_400", "first_backflip", "marigolds_15"]
 	var run: RunSim = _flat(0.15, 20.0)
 	run.set_journey(journey, 0)
 	run.stats.distance = 640.0

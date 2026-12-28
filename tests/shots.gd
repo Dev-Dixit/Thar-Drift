@@ -183,7 +183,7 @@ func _menus() -> void:
 			await _title(1)
 			game.profile.flowers = 1480
 			game.profile.level = 5
-			game.profile.goals_done = ["5-0"]
+			game.profile.goals_done = ["lose_storm"]
 			game.profile.totals = {"rope_metres": 88.0}
 			game.profile.kites = ["patang", "peacock"]
 			game.profile.glide_level = 1

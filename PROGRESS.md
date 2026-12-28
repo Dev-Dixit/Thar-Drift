@@ -25,3 +25,16 @@ Round 1 is complete: version 1.1.0. The review of every new moment is in `docs/F
 - [x] **U7** Sound and polish: drums in a chase, one note in slow motion, a theme for every big moment, crowd and calls, visual review
 
 Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release/`.
+
+## Detail round (DETAIL_SPEC.md)
+
+- [x] **D0** Goals have names of their own, old saves stay correct
+- [x] **D1** Closer camera
+- [ ] **D2** Riders with character and faces
+- [ ] **D3** Movement with weight
+- [ ] **D4** Funny, believable falls
+- [ ] **D5** Light and shadows
+- [ ] **D6** A living world
+- [ ] **D7** Sound that is not synthetic, version 1.3.0
+
+Before pictures of 1.2.0 are taken with the same `tools/shots.sh` from commit `26f5158`.

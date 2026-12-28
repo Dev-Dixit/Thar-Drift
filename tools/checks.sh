@@ -10,6 +10,7 @@ if want terrain; then
   sim terrain_a 120 -s tests/test_terrain.gd -- --from=0 --to=100
   sim terrain_b 120 -s tests/test_terrain.gd -- --from=100 --to=200
 fi
+want detail && sim detail 100 -s tests/test_detail.gd
 want again && sim again 60 -s tests/test_again.gd
 want moments && sim moments 100 -s tests/test_moments.gd
 if want avoidable; then
@@ -43,6 +44,7 @@ show forgiveness movement
 show terrain terrain_a terrain_b
 show moments moments
 show again again
+show detail detail
 show bot bot
 show avoidable avoidable_a avoidable_b
 if want fun; then

@@ -3,7 +3,9 @@ extends RefCounted
 ## Everything that survives a restart. One JSON file, written to a temporary
 ## file and then renamed, so a crash never leaves half a save.
 
-const VERSION: int = 1
+## 2: goals are remembered by their permanent id. Before, "2-2" meant the third
+## goal of level 2, and the goals behind those numbers have changed.
+const VERSION: int = 2
 const DEFAULT_PATH: String = "user://save.json"
 
 var path: String = DEFAULT_PATH
@@ -94,7 +96,8 @@ func _read(d: Dictionary) -> bool:
 		elif fresh[key] is Array and value is Array:
 			var list: Array[String] = []
 			for item: Variant in value:
-				list.append(str(item))
+				if key != "goals_done" or not _is_position(str(item)):
+					list.append(str(item))
 			set(key, list)
 		else:
 			return false
@@ -106,6 +109,12 @@ func _read(d: Dictionary) -> bool:
 	place = mini(place, 7)
 	start_place = mini(start_place, place)
 	return kites.has("patang")
+
+
+## The old kind of goal id: two numbers with a dash.
+static func _is_position(id: String) -> bool:
+	var parts: PackedStringArray = id.split("-")
+	return parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int()
 
 
 func save() -> bool:
