@@ -75,3 +75,7 @@ Where these disagree with decisions 1 to 23, these win.
 54. **The camera works out where she will be** instead of keeping a fixed reserve: it rolls her down the coming slope and shows that far. Empty sand may leave the picture when it has to, a danger never.
 55. **In a high flight she may be smaller than 11%,** for about 1.5% of a ride: 15 to 20 m above falling ground the danger below must still be seen in time, and that is worth more.
 56. **Distance and marigolds moved to the right,** next to the pause button (left-handed: as before, mirrored). With the closer camera she and her kite live in the top left.
+57. **The storm no longer gets faster further out.** It did so by 12%, made for a top speed of 36 m/s. At 32 nobody could escape it at 4.6 km, and the `avoidable` check found that. Its speed at the start is unchanged.
+58. **The results wait for the end of the fall** (3.2 to 3.9 seconds), and a tap skips the rest. The simulation is over after one second as before, only the picture goes on.
+59. **The board follows the ground with both ends** in the picture, while the simulation still has one point. Nothing about landings or speed changed.
+60. **Which variation of a fall she gets comes from the seed and the place,** so the same ride always ends with the same joke.

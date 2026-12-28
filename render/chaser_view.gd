@@ -22,6 +22,13 @@ var _duck: float = 0.0
 var _leap: float = 1.0
 var _was_ahead: bool = false
 var _spin: float = 0.0
+## After she is caught the camel walks up to her, sits down or bends to her.
+var guest_x: float = 1.0e9
+var guest_reach: float = 0.0
+var guest_sits: float = 0.0
+var _guest_at: float = 1.0e9
+var _guest_was: float = 0.0
+var _reach: float = 0.0
 
 
 func _init() -> void:
@@ -91,6 +98,11 @@ static func _draw_figure(who: int) -> ArrayMesh:
 
 
 func update(dt: float, chaser: ChaserSim, alpha: float, terrain: Terrain, target: Vector2, flying: bool) -> void:
+	if guest_x < 1.0e8:
+		_visit(dt, terrain)
+		return
+	_guest_at = 1.0e9
+	_reach = 0.0
 	var active: bool = chaser.state == ChaserSim.State.CHASE or chaser.state == ChaserSim.State.LOST
 	if chaser.ahead and not _was_ahead:
 		# Out of nowhere: he comes sailing over the crest from behind.
@@ -106,6 +118,21 @@ func update(dt: float, chaser: ChaserSim, alpha: float, terrain: Terrain, target
 	_throw(dt, chaser, seat, target)
 
 
+func _visit(dt: float, terrain: Terrain) -> void:
+	if _guest_at > 1.0e8:
+		_guest_at = guest_x - 7.0
+		_guest_was = guest_x
+		_shown[0] = 1.0
+	var before: float = _guest_at
+	_guest_at = lerpf(_guest_at + (guest_x - _guest_was) * 0.8, guest_x, 1.0 - exp(-5.0 * dt))
+	_guest_was = guest_x
+	_reach = guest_reach
+	_leap = 1.0
+	_lasso.visible = false
+	_ride(0, dt, _guest_at, (_guest_at - before) / maxf(dt, 0.001), true, terrain, guest_sits, 0.0)
+	_ride(1, dt, _guest_at - 6.0, 0.0, false, terrain, 0.0, 0.0)
+
+
 ## Poses one camel with its rider. Returns the rider's raised hand.
 func _ride(i: int, dt: float, x: float, speed: float, active: bool, terrain: Terrain, duck: float, leap: float) -> Vector2:
 	var puppet: Puppet = _puppets[i]
@@ -119,14 +146,14 @@ func _ride(i: int, dt: float, x: float, speed: float, active: bool, terrain: Ter
 	puppet.position = Vector2(x - 5.0 * leap, terrain.y_at(x) - 9.0 * leap * (1.15 - leap))
 	puppet.rotation = atan(terrain.slope_at(x)) * 0.8 - 0.5 * leap * (1.0 - leap) * 2.0
 	var bob: float = 0.13 * run * sin(phase * 2.0)
-	var hips: float = -1.62 + bob + 0.80 * duck
+	var hips: float = -1.62 + bob + 0.80 * duck + 0.30 * _reach
 	var rock: float = 0.07 * run * cos(phase)
 	puppet.set_bone(BODY, Vector2(0, hips), rock)
 	puppet.set_bone(TAIL, Vector2(-1.1, hips - 0.3), -0.5 * run + 0.2 * sin(phase))
 	var chest: Vector2 = Vector2(0.80, -0.22).rotated(rock) + Vector2(0, hips)
-	var nod: float = 0.10 * run * sin(phase + 0.8) + 0.16 * run + 0.9 * duck
+	var nod: float = 0.10 * run * sin(phase + 0.8) + 0.16 * run + 0.9 * duck * (1.0 - 0.8 * float(guest_x < 1.0e8)) + 1.02 * _reach
 	puppet.set_bone(NECK, chest, nod)
-	puppet.set_bone(HEAD, chest + Vector2(0.82, -1.08).rotated(nod), nod * 0.6 + 0.06 * sin(phase * 1.5))
+	puppet.set_bone(HEAD, chest + Vector2(0.82, -1.08).rotated(nod), nod * 0.6 - 0.5 * _reach + 0.06 * sin(phase * 1.5))
 	for k: int in 4:
 		var is_front: bool = k % 2 == 1
 		var turn: float = phase + (0.0 if is_front else PI * 0.9) + (0.5 if k < 2 else 0.0)

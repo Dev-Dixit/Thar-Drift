@@ -2,7 +2,7 @@ class_name Puppet
 extends MeshInstance2D
 ## A jointed figure drawn in one call. The script only moves the bones.
 
-const MAX_BONES: int = 20
+const MAX_BONES: int = 36
 
 var bones: PackedVector4Array = PackedVector4Array()
 var _material: ShaderMaterial = ShaderMaterial.new()
@@ -40,3 +40,8 @@ static func joint(a: Vector2, b: Vector2, la: float, lb: float, bend: float) -> 
 	var out: float = sqrt(maxf(la * la - along * along, 0.0))
 	var dir: Vector2 = d.normalized()
 	return a + dir * along + Vector2(-dir.y, dir.x) * out * bend
+
+
+## 0 to 1: how much sand she wears.
+func set_cover(value: float) -> void:
+	_material.set_shader_parameter("cover", value)

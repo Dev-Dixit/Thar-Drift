@@ -1,12 +1,16 @@
 {
   "riders": [
     {"id": "mira", "name": "Mira", "about": "Kite maker. Cuts strings from further away.", "level": 1, "ability": "reach", "flip": 1.0,
-     "skin": "#A8683F", "top": "#155E6B", "trim": "#F4A02C", "legs": "#F6E4C6", "hair": "#2B1B26", "board": "#8C3B2E", "head": "braid"},
+     "skin": "#B9764A", "top": "#17707C", "trim": "#F4A02C", "legs": "#F6E4C6", "hair": "#2B1B26", "board": "#8C3B2E", "head": "braid",
+     "build": {"size": 1.09, "thigh": 0.56, "shin": 0.54, "spine": 0.64, "upper": 0.35, "lower": 0.33, "leg": 0.11, "arm": 0.062, "neck": 0.052, "chest": 0.17, "waist": 0.128, "hips": 0.158, "belly": 0, "panel": 0.46, "flare": 0.07, "jaw": 0, "nose": 0.012, "hip": 0.86, "lean": 0.46, "stance": 0.44, "sway": 1.0}},
     {"id": "kabir", "name": "Kabir", "about": "Drummer. Land on the beat for a burst of speed.", "level": 4, "ability": "beat", "flip": 1.0,
-     "skin": "#8A5233", "top": "#8E2440", "trim": "#FCEBCB", "legs": "#2F3A66", "hair": "#F4A02C", "board": "#2F6F62", "head": "turban"},
+     "skin": "#8A5233", "top": "#8E2440", "trim": "#FCEBCB", "legs": "#2F3A66", "hair": "#F4A02C", "board": "#2F6F62", "head": "turban",
+     "build": {"size": 1.07, "thigh": 0.52, "shin": 0.52, "spine": 0.68, "upper": 0.37, "lower": 0.35, "leg": 0.14, "arm": 0.088, "neck": 0.085, "chest": 0.275, "waist": 0.225, "hips": 0.225, "belly": 0.085, "panel": 0.34, "flare": 0.05, "jaw": 0.045, "nose": 0.026, "hip": 0.80, "lean": 0.1, "stance": 0.48, "sway": 1.5}},
     {"id": "tara", "name": "Tara", "about": "Stargazer. One tap in the air: she jumps again.", "level": 8, "ability": "hop", "flip": 1.0,
-     "skin": "#BC7C50", "top": "#4B3F8F", "trim": "#F28DA0", "legs": "#26304F", "hair": "#1E1626", "board": "#C99233", "head": "bun"},
+     "skin": "#BC7C50", "top": "#4B3F8F", "trim": "#F28DA0", "legs": "#26304F", "hair": "#1E1626", "board": "#C99233", "head": "bun",
+     "build": {"size": 1.17, "thigh": 0.62, "shin": 0.6, "spine": 0.66, "upper": 0.38, "lower": 0.37, "leg": 0.082, "arm": 0.052, "neck": 0.045, "chest": 0.142, "waist": 0.108, "hips": 0.128, "belly": 0, "panel": 0.62, "flare": 0.06, "jaw": -0.01, "nose": 0.014, "hip": 0.95, "lean": 0.1, "stance": 0.34, "sway": 0.8}},
     {"id": "dadi", "name": "Dadi", "about": "Grandmother. Smashes rocks for free, flips slowly.", "level": 12, "ability": "smash", "flip": 0.82,
-     "skin": "#99603D", "top": "#B2382F", "trim": "#FCEBCB", "legs": "#7D2A35", "hair": "#E9E4E2", "board": "#4C4A86", "head": "shawl"}
+     "skin": "#99603D", "top": "#B2382F", "trim": "#FCEBCB", "legs": "#7D2A35", "hair": "#E9E4E2", "board": "#4C4A86", "head": "shawl",
+     "build": {"size": 0.96, "thigh": 0.42, "shin": 0.4, "spine": 0.56, "upper": 0.31, "lower": 0.29, "leg": 0.115, "arm": 0.062, "neck": 0.06, "chest": 0.2, "waist": 0.2, "hips": 0.22, "belly": 0.02, "panel": 0.52, "flare": 0.13, "jaw": 0.02, "nose": 0.022, "hip": 0.82, "lean": 0.42, "stance": 0.38, "sway": 0.7}}
   ]
 }

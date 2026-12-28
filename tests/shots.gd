@@ -32,7 +32,7 @@ func _initialize() -> void:
 func _mine(name: String) -> bool:
 	_index += 1
 	if not _only.is_empty():
-		return _only.has(name)
+		return _only.has(name) and _only.find(name) % _parts == _part
 	return _index % _parts == _part
 
 
@@ -50,8 +50,11 @@ func _all() -> void:
 	await _menus()
 	await _shapes()
 	await _moments()
+	await _falls()
+	await _cast()
 	print("SHOTS %d saved" % _count)
-	game.queue_free()
+	if game != null:
+		game.queue_free()
 	await create_timer(0.5).timeout
 	quit()
 
@@ -173,7 +176,10 @@ func _menus() -> void:
 		await _ride(92, 0, 2, 0)
 		_until(func() -> bool: return game.run.rider.x > 1240.0 and game.run.rider.is_grounded(), 100.0)
 		game.run.rider.crash(RiderSim.Fall.ROCK)
-		_idle(1.6)
+		for i: int in 60:
+			if game.mode != Game.Mode.RESULTS:
+				_idle(0.1)
+		_idle(0.6)
 		game.ui.story.skip()
 		_idle(1.2)
 		await _save("results")
@@ -324,6 +330,127 @@ func _moment(name: String, plan: Array, event: SimEvents.Type, lead: float, gap:
 				_replay(inputs))
 		return
 	print("SHOTS WARNING: moment not found for " + name)
+
+
+## All four riders side by side, as black shapes, and their eight faces.
+func _cast() -> void:
+	for look: String in ["cast", "cast_black", "cast_faces"]:
+		if not _mine(look):
+			continue
+		var stage: Node2D = Node2D.new()
+		var back: ColorRect = ColorRect.new()
+		back.color = Color("#F3C98F")
+		back.size = Vector2(_size)
+		stage.add_child(back)
+		# In front of whatever part of the game is still there.
+		stage.z_index = 4000
+		if game != null:
+			game.queue_free()
+			game = null
+		root.add_child(stage)
+		RenderingServer.global_shader_parameter_set("g_light", Vector4(1, 1, 1, 1) if look != "cast_black" else Vector4(0, 0, 0, 1))
+		RenderingServer.global_shader_parameter_set("g_rider", Vector4(1, 1, 1, 0) if look != "cast_black" else Vector4(0, 0, 0, 0))
+		var riders: Array = Content.read("res://content/riders.json")["riders"]
+		var tuning: Tuning = Tuning.load_default()
+		var count: int = 32 if look == "cast_faces" else 8
+		for i: int in count:
+			var events: SimEvents = SimEvents.new()
+			var stats: RunStats = RunStats.new()
+			var rider: RiderSim = RiderSim.new(tuning, Terrain.new(1, tuning), events, Tricks.new(tuning, events, stats), stats)
+			var view: RiderView = RiderView.new()
+			var box: Control = Control.new()
+			var holder: Node2D = Node2D.new()
+			stage.add_child(box)
+			box.add_child(holder)
+			holder.add_child(view)
+			rider.state = RiderSim.State.GROUND
+			if look == "cast_faces":
+				var row: int = floori(i / 8.0)
+				view.wear(riders[row])
+				view.feel(i % 8 as RiderView.Mood if i % 8 < 7 else RiderView.Mood.CALM, 99.0)
+				box.position = Vector2(200.0 * (i % 8), 180.0 * row)
+				box.size = Vector2(198, 178)
+				box.clip_contents = true
+				holder.scale = Vector2.ONE * 190.0
+			else:
+				view.wear(riders[i % 4])
+				holder.scale = Vector2.ONE * 105.0
+				holder.position = Vector2(220.0 + 390.0 * (i % 4), 335.0 + 355.0 * floori(i / 4.0))
+				if i >= 4:
+					rider.state = RiderSim.State.SIT if i == 4 or i == 6 else RiderSim.State.AIR
+			rider.vx = 15.0
+			rider.speed = 15.0
+			for n: int in 90:
+				view.kite = Vector2(-3.0, -4.6)
+				view.update(1.0 / 60.0, rider, Vector2.ZERO, 0.0, false)
+			if look == "cast_faces":
+				holder.position = Vector2(84, 96) - view.joints[FallBody.Joint.HEAD] * 190.0
+		await _save(look)
+		stage.queue_free()
+		await process_frame
+
+
+## Every reason for a fall and every variation of it, eight frames each.
+func _falls() -> void:
+	for v: int in 3:
+		await _fall("fall_landing_%d" % (v + 1), RiderSim.Fall.LANDING, v, ["go_drop", "lip_leap"], -1, [1, 2, 0][v])
+		await _fall("fall_rock_%d" % (v + 1), RiderSim.Fall.ROCK, v, ["go_lip", "rock_dance", "rock_dance"], Element.Kind.ROCK, [2, 1, 3][v])
+		await _fall("fall_pot_%d" % (v + 1), RiderSim.Fall.POT, v, ["go_lip", "rock_dance", "rock_dance", "rock_dance"], Element.Kind.POT, [1, 2, 0][v])
+	await _fall("fall_cart", RiderSim.Fall.CART, 0, ["go_lip", "cart_road"], Element.Kind.CART, 1)
+	await _fall("fall_gate", RiderSim.Fall.BEAM, 0, ["go_lip", "beam_gate"], Element.Kind.BEAM, 2)
+	await _fall("fall_ravine", RiderSim.Fall.RAVINE, 0, ["go_lip", "ravine_leap", "lip_leap"], Element.Kind.RAVINE, 1)
+	await _fall("fall_caught_1", RiderSim.Fall.CAUGHT, 0, ["go_lip"], -1, 2)
+	await _fall("fall_caught_2", RiderSim.Fall.CAUGHT, 1, ["go_lip"], -1, 1)
+	await _fall("fall_storm", RiderSim.Fall.STORM, 0, ["go_drop"], -1, 2)
+
+
+func _fall(name: String, why: RiderSim.Fall, variant: int, plan: Array, kind: int, time: int) -> void:
+	if not _mine(name):
+		return
+	await _title(time)
+	game.profile.knows_jump = true
+	game.profile.knows_flip = true
+	game.profile.knows_string = true
+	game._held_region = 0
+	game._held_weather = 0
+	game.next_plan = PackedStringArray(plan)
+	game.ui.title.close()
+	for s: int in range(1, 90):
+		_stage(s, -1)
+		bot = Bot.new(s)
+		var rider: RiderSim = game.run.rider
+		var goal: float = 230.0
+		if kind >= 0:
+			goal = 1.0e9
+			while rider.x < 700.0 and rider.state != RiderSim.State.CRASH and goal > 1.0e8:
+				_one(true)
+				for e: Element in game.run.terrain.elements:
+					if e.kind == kind and e.x0 > rider.x + 30.0:
+						e.broken = kind == Element.Kind.POT and rider.x > e.x0 - 1.0
+						goal = e.x0 + ((e.x1 - e.x0) * 0.45 if kind == Element.Kind.RAVINE else -0.1)
+						break
+		while rider.x < goal - 0.4 and rider.state != RiderSim.State.CRASH and rider.x < 900.0:
+			_one(true)
+		if rider.state == RiderSim.State.CRASH or absf(rider.x - goal) > 1.5:
+			continue
+		if why != RiderSim.Fall.RAVINE:
+			rider.y = game.run.terrain.y_at(rider.x) - (1.5 if why == RiderSim.Fall.BEAM else 0.0)
+		else:
+			rider.y = maxf(rider.y, game.run.terrain.y_at(goal - 9.0))
+		rider.vx = clampf(rider.vx, 17.0, 23.0)
+		rider.vy = 2.0
+		rider.state = RiderSim.State.GROUND
+		rider.angle = atan(game.run.terrain.slope_at(rider.x)) + (0.9 if why == RiderSim.Fall.LANDING else 0.0)
+		game.view.fall.forced = variant
+		game.run.second_chances = 0
+		game.view.update(1.0 / 120.0, 1.0)
+		rider.crash(why)
+		_play(0.10, false)
+		var gap: float = game.view.fall.length() / 7.6
+		await _strip(name, func() -> void: _play(gap, false))
+		game.view.fall.forced = -1
+		return
+	print("SHOTS WARNING: no place for " + name)
 
 
 ## One big moment from its beginning to its end, eight frames.

@@ -839,6 +839,7 @@ func _hit(e: Element) -> void:
 		Element.Kind.ROCK:
 			crash(Fall.ROCK)
 		Element.Kind.POT:
+			e.broken = true
 			crash(Fall.POT)
 		_:
 			crash(Fall.CART)

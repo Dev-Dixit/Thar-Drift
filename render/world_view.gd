@@ -24,6 +24,8 @@ var run: RunSim
 var held: bool = false
 var reduced_motion: bool = false
 var rider_view: RiderView = RiderView.new()
+var fall: FallBody = FallBody.new()
+var _drag_wait: float = 0.0
 var kite_view: KiteView = KiteView.new()
 ## Counts frames so slow things can take turns.
 var _frame: int = 0
@@ -91,8 +93,10 @@ func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 	_beat.mesh = _ring.mesh
 	_beat.material = _ring.material
 	_beat.visible = false
-	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _moments.camels, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, _bits, _moments.roof]:
+	for node: Node2D in [_roadside, _moments.back, journey, journey.gate, _moments.camels, _elements, _rivals.towers, _halo, _ground, _moments.deck, _elements.front, _flock, _chaser, _flowers, _rivals, _ring, _beat, _dust, ghost, kite_view, rider_view, fall, _bits, _moments.roof]:
 		_world.add_child(node)
+	fall.sand.connect(_burst)
+	fall.bits.connect(_scatter)
 	add_child(_weather.sand)
 	add_child(_weather.rain)
 	add_child(_weather.rush)
@@ -168,6 +172,10 @@ func show_run(next: RunSim, title: float) -> void:
 	_moments.forget()
 	journey.forget()
 	ghost.forget()
+	fall.forget()
+	fall.terrain = run.terrain
+	rider_view.terrain = run.terrain
+	rider_view.fall = fall
 	_ring_time = 99.0
 	camera.duel_y = 1.0e9
 	_dust.clear()
@@ -196,8 +204,10 @@ func update(dt: float, alpha: float) -> void:
 	camera.follow_chase(dt, run.chaser.state == ChaserSim.State.CHASE)
 	camera.duel_y = run.duel.kite.y if run.duel.is_active() else 1.0e9
 	camera.feel(dt, rider.state == RiderSim.State.GLIDE, rider.state == RiderSim.State.CRASH)
-	if rider.state == RiderSim.State.CRASH and rider.fall == RiderSim.Fall.RAVINE:
-		camera.update(dt, run.terrain, at.x, minf(at.y, run.terrain.y_at(at.x) + 2.0), 0.0)
+	if fall.active:
+		# The camera stays with her, whatever she does.
+		var body: Vector2 = fall.p[FallBody.Joint.HIP]
+		camera.update(dt, run.terrain, body.x, minf(body.y + 0.9, run.terrain.y_at(body.x) + 1.0), 0.0)
 	else:
 		camera.update(dt, run.terrain, at.x, at.y, rider.vx)
 	var unit: float = screen.x / camera.shown_width()
@@ -214,6 +224,9 @@ func update(dt: float, alpha: float) -> void:
 	_elements.update(run.terrain, left, right, run.tuning.rope_sag, dt)
 	_roadside.update(run.terrain, left)
 	_flock.update(dt, run.terrain, at, palette.colors[Palette.NEAR])
+	_chaser.guest_x = fall.camel_x if fall.active else 1.0e9
+	_chaser.guest_reach = fall.camel_reach
+	_chaser.guest_sits = fall.camel_sits
 	_chaser.update(dt, run.chaser, alpha, run.terrain, at + Vector2(0, -0.4), rider.is_flying())
 	_rivals.update(dt, run, alpha, left, right, prize)
 	_foreground.update(camera, screen, run.seed_value, palette.colors[Palette.NEAR])
@@ -239,10 +252,20 @@ func update(dt: float, alpha: float) -> void:
 		_ring.scale = Vector2(0.6 + 4.4 * grow, 0.25 + 1.1 * grow)
 		_ring.modulate.a = 1.0 - _ring_time / 0.55
 	_show_flowers(left, right)
+	rider_view.kite = kite_view.kite_at
+	fall.seed_value = run.seed_value
+	_watch(dt, rider)
 	rider_view.update(dt, rider, at, angle, held)
 	kite_view.ceiling = camera.top() + 1.15 if camera.title < 0.5 else -100000.0
 	kite_view.edge = camera.left() + 1.3
-	kite_view.update(dt, rider, rider_view.hand, at, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
+	var holder: Vector2 = at
+	if fall.active:
+		holder = fall.p[FallBody.Joint.HIP] + Vector2(0, 0.9)
+		holder.y = minf(holder.y, run.terrain.y_at(holder.x))
+		if fall.camel_x < 1.0e8:
+			# Out of the way of the camel and its angry rider.
+			holder.x += 5.6
+	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, run.ambience.wind)
 	_halo.position = at + Vector2(0, -0.9)
 	_trail(dt, rider, at)
 	_dust.set_unit(unit)
@@ -296,6 +319,7 @@ func _paint(now: bool) -> void:
 	var light: Color = Palette.blend(near, c[Palette.SUN], 0.20)
 	_ground.paint(near, light, near.darkened(0.34))
 	_elements.paint(near)
+	fall.paint(near)
 	_moments.paint(near, horizon, clampf(palette.lamp, 0.0, 1.0))
 	_dust_color = Palette.blend(near, c[Palette.HORIZON], 0.62)
 	var tint: Color = c[Palette.LIGHT]
@@ -349,6 +373,45 @@ func hidden_rivals() -> int:
 	return hidden
 
 
+## Her eyes, her face and her small gestures follow what is around her.
+func _watch(dt: float, rider: RiderSim) -> void:
+	rider_view.look_at = Vector2(1.0e6, 0.0)
+	var danger: float = 1.0e9
+	for e: Element in run.terrain.elements:
+		if e.x0 > rider.x + 30.0:
+			break
+		if e.x1 < rider.x or e.used:
+			continue
+		if e.is_hazard():
+			danger = e.x0 - rider.x
+			rider_view.look_at = Vector2(e.x0, run.terrain.y_at(e.x0) - 0.5)
+			break
+		if e.kind == Element.Kind.RIVAL and not e.cut:
+			rider_view.look_at = e.kite
+			rider_view.tempt(RiderView.Act.POINT)
+			break
+	if danger < 15.0 and rider.state != RiderSim.State.SIT:
+		rider_view.feel_quietly(RiderView.Mood.FOCUSED, 0.25)
+	if run.chaser.state == ChaserSim.State.CHASE and not run.chaser.ahead:
+		rider_view.tempt(RiderView.Act.LOOK_BACK)
+	elif run.moment.kind == MomentSim.FESTIVAL and run.moment.is_active():
+		rider_view.tempt(RiderView.Act.WAVE)
+		rider_view.feel_quietly(RiderView.Mood.DELIGHTED, 0.3)
+	elif run.moment.kind == MomentSim.STORM and run.moment.is_active():
+		rider_view.tempt(RiderView.Act.LOOK_BACK)
+	if rider.state == RiderSim.State.GLIDE and rider.state_time > 0.5:
+		rider_view.feel_quietly(RiderView.Mood.DELIGHTED, 0.2)
+	if rider.state == RiderSim.State.SIT and fposmod(_time, 9.0) < 3.0:
+		rider_view.look_at = kite_view.kite_at
+	if rider.state == RiderSim.State.GROUND and rider_view.is_dragging():
+		_drag_wait -= dt
+		if _drag_wait < 0.0:
+			_drag_wait = 0.035
+			var at: Vector2 = rider_view.joints[FallBody.Joint.HAND_F]
+			at.y = run.terrain.y_at(at.x)
+			_dust.emit(_time, at, Vector2(rider.vx * 0.5, -_rng.randf_range(0.6, 2.4)), _rng.randf_range(0.07, 0.18), 0.45, Color(_dust_color, 0.8))
+
+
 ## Sand, water and petals for the things that just happened.
 func _react(at: Vector2) -> void:
 	for i: int in run.events.count:
@@ -360,6 +423,10 @@ func _react(at: Vector2) -> void:
 					_ring.position = at + Vector2(0, 0.05)
 					_ring.rotation = run.rider.angle
 					camera.kick(1.0)
+					rider_view.feel(RiderView.Mood.DELIGHTED if value > 9.0 else RiderView.Mood.PROUD, 0.9)
+				elif run.events.types[i] == SimEvents.Type.LAND_SLOPPY:
+					rider_view.wobble()
+					rider_view.feel(RiderView.Mood.SCARED, 0.7)
 				rider_view.landed(value)
 				camera.landing(value)
 				_burst(at, int(clampf(value * 1.3, 4.0, 24.0)), clampf(value * 0.35, 1.5, 6.0))
@@ -385,6 +452,7 @@ func _react(at: Vector2) -> void:
 			SimEvents.Type.CRUMBLE:
 				_scatter(at + Vector2(-2.0, 0.6), 14, Props.STONE_LIGHT)
 			SimEvents.Type.NEAR_MISS:
+				rider_view.feel(RiderView.Mood.SCARED, 0.45)
 				camera.kick(0.7)
 				_burst(at + Vector2(0, 0.4), 8, 3.0)
 			SimEvents.Type.CAMEL:
@@ -403,6 +471,7 @@ func _react(at: Vector2) -> void:
 				camera.crash()
 				_scatter(at + Vector2(0.2, -1.9), 12, Props.STONE_SHADE)
 			SimEvents.Type.MOMENT_DONE:
+				rider_view.feel(RiderView.Mood.PROUD, 1.4)
 				camera.kick(1.4)
 				for k: int in 40:
 					_bits.emit(_time, at + Vector2(_rng.randf_range(-3, 14), -_rng.randf_range(2, 8)), Vector2(run.rider.vx * 0.9 + _rng.randf_range(-6, 6), _rng.randf_range(-9, 2)), _rng.randf_range(0.10, 0.24), 1.8, KiteView.RIBBON_COLORS[k % 8])
@@ -419,14 +488,20 @@ func _react(at: Vector2) -> void:
 				_ring.rotation = 0.0
 				_scatter(at + Vector2(0, 0.3), 14, Color("#FFF1C4"))
 			SimEvents.Type.PLACE:
+				rider_view.feel(RiderView.Mood.DELIGHTED, 1.6)
 				camera.kick(1.4)
 				for k: int in 40:
 					_bits.emit(_time, at + Vector2(_rng.randf_range(-2, 12), -_rng.randf_range(2, 9)), Vector2(run.rider.vx * 0.9 + _rng.randf_range(-6, 6), _rng.randf_range(-9, 2)), _rng.randf_range(0.10, 0.24), 1.8, Color("#F7C445") if k % 2 == 0 else Props.CREAM)
+			SimEvents.Type.RECOVER:
+				rider_view.feel(RiderView.Mood.DIZZY, 0.9)
+				rider_view.wobble()
 			SimEvents.Type.CUT, SimEvents.Type.DUEL_CUT:
+				rider_view.feel(RiderView.Mood.DELIGHTED, 1.1)
 				camera.kick(1.3)
 				_scatter(at + Vector2(0, -1.0), 16, RivalView.STRING)
 				_scatter(at + Vector2(0, -1.0), 10, Props.CRIMSON)
 			SimEvents.Type.SNAP, SimEvents.Type.LASSO_HIT:
+				rider_view.feel(RiderView.Mood.ANNOYED, 1.2)
 				camera.crash()
 				# Her ribbons blow away one by one.
 				for k: int in 8:
@@ -489,4 +564,5 @@ func warm_up() -> void:
 	journey.warm_up()
 	ghost.warm_up()
 	_beat.visible = true
+	fall.warm_up()
 	_rivals.warm_up()

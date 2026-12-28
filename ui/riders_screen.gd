@@ -39,7 +39,7 @@ func _make_card(entry: Dictionary) -> Control:
 	figure.wear(entry)
 	var holder: Node2D = Node2D.new()
 	holder.position = Vector2(84, 152)
-	holder.scale = Vector2(56, 56)
+	holder.scale = Vector2(52, 52)
 	holder.add_child(figure)
 	stage.add_child(holder)
 	list.add_child(stage)

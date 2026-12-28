@@ -243,7 +243,7 @@ func _crumble(e: Element, node: MeshInstance2D, dt: float) -> void:
 
 
 static func _slab_count(e: Element) -> int:
-	return clampi(roundi((e.x1 - e.x0) / 1.9), 3, Puppet.MAX_BONES)
+	return clampi(roundi((e.x1 - e.x0) / 1.9), 3, 20)
 
 
 func _build_crumble(terrain: Terrain, e: Element, node: MeshInstance2D) -> void:

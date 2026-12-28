@@ -172,7 +172,7 @@ func update(dt: float, terrain: Terrain, rx: float, ry: float, vx: float) -> voi
 func feel(dt: float, gliding: bool, fallen: bool) -> void:
 	var swell: float = 0.0 if reduced_motion or not gliding else sin(_breath_time * 1.5)
 	_breath = lerpf(_breath, swell, 1.0 - exp(-1.6 * dt))
-	interest = move_toward(interest, 0.92 if fallen else 0.0, dt * (1.1 if fallen else 2.5))
+	interest = move_toward(interest, 0.92 if fallen else 0.0, dt * (1.6 if fallen else 2.5))
 
 
 func follow_chase(dt: float, active: bool) -> void:

@@ -7,7 +7,8 @@ enum Mode { LOADING, TITLE, RUN, PAUSED, RESULTS }
 
 const MODE_NAMES: PackedStringArray = ["loading", "title", "run", "pause", "results"]
 const LOADING_TIME: float = 1.2
-const RESULT_DELAY: float = 0.45
+## Results wait at least this long, and for the end of the fall or a tap.
+const RESULT_DELAY: float = 0.25
 const EASE_OUT_TIME: float = 1.7
 ## Only how time is shown changes, the simulation runs the same steps.
 const FREEZE_TIME: float = 0.05
@@ -59,6 +60,7 @@ var _loading_time: float = 0.0
 var _load_step: int = 0
 var _after_fade: Callable = Callable()
 var _over_time: float = 0.0
+var _skip_fall: bool = false
 var _title_goal: float = 1.0
 var _corner_taps: int = 0
 var _corner_time: float = 0.0
@@ -216,6 +218,7 @@ func _start_picture(at_title: bool) -> void:
 	_title_goal = 1.0 if at_title else 0.0
 	_steps_owed = 0.0
 	_over_time = 0.0
+	_skip_fall = false
 	_freeze = 0.0
 	_slow = 0.0
 	ui.clear_shouts()
@@ -598,7 +601,7 @@ func _after_step(dt: float) -> void:
 			ui.toast("Goal: " + String(goals.for_level(profile.level)[i]["text"]))
 	if run.over:
 		_over_time += dt
-		if _over_time >= RESULT_DELAY:
+		if _over_time >= RESULT_DELAY and (view.fall.is_done() or _skip_fall):
 			_finish_run()
 	_had_ribbons = run.tricks.ribbons > 0
 
@@ -803,6 +806,9 @@ func _press() -> void:
 		start_run()
 	elif mode == Mode.RESULTS and ui.story.is_open:
 		ui.story.skip()
+	elif mode == Mode.RUN and run.over:
+		# Nobody has to watch the whole joke.
+		_skip_fall = true
 	elif mode == Mode.RUN:
 		_pressed = true
 	_held = mode == Mode.RUN

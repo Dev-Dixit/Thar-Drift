@@ -16,3 +16,59 @@ height is measured by `tests/test_detail.gd`.
 - Changed: it closes in faster once it is wider than needed; a rival's kite may widen it only until she is 11.45%.
 - Now: 18.7% in normal riding (14.3 to 20.0 for most of it), never under 11.4% at top speed on the sand, 30% on the title and in the results. High flights are the exception (decision 55).
 - Still open for D2 and D5: at this size her body looks simple, and at night she is hard to read.
+
+## D2 Riders with character
+
+**Before (1.2.0):** one doll in four colours: short legs, no neck, a dot for an eye. As a black shape Kabir and Mira were the same person.
+
+**Round 1.** New figures, 6 to 6.5 heads tall, each with a body of their own: 36 bones, still one draw call.
+- Weak: Mira's braid was a chain of balls; elbows bent the wrong way when a hand was high; eyes sat on the edge of the face and looked frightened even when calm; Tara's map looked like a bone.
+- Changed: overlapping plaits with a tassel, elbow direction chosen from the hand, calm eyes smaller than scared ones, map with rolled ends and a ribbon.
+
+**Round 2.** All four as black shapes and 32 faces (`shots/cast*.png`).
+- Weak: brows floated above the head when delighted; Dadi's skirt hid her feet; Tara's glasses had no rims, so nobody could see she wears any.
+- Changed: brows stay on the face, shorter skirt, golden rims.
+- Now: braid and flying scarf (Mira), drum and turban tail (Kabir), tall with a bun and a map (Tara), small with a stick and a shawl (Dadi) can be told apart by shape alone.
+
+## D3 Movement with weight
+
+**Before:** she stood on the board like a figure on a cake; a landing moved her knees for 0.1 seconds.
+
+**Round 1.** Thirteen springs for hips, chest, head and hands; the knees take a landing first, then the body, then the hair.
+- Weak: standing up from the start was a jump cut; the scarf passed through the sand; in a flip she stayed half open and it read as slow.
+- Changed: poses blend, hair and cloth lie on the ground when they touch it, tight tuck and wide opening before she lands.
+
+**Round 2.** Strips of a flip, a high flight, a perfect and a sloppy landing, a rope and a chase in the real game.
+- Weak: the board cut into the sand in the bottom of a valley; she looked straight ahead when a rock came; nobody noticed the hand in the sand because no sand moved.
+- Changed: the board lies on the sand with both ends, her eyes follow the next danger or the rival's kite, the dragging hand throws up grains; she points at kites, waves at the festival, looks back at a chaser.
+- Measured: no foot and no end of the board is more than 5 cm inside the sand (`detail` check).
+
+## D4 Falls
+
+**Before:** one stiff body turning in the air for every reason, and the results panel after 0.45 seconds.
+
+**Round 1.** A jointed body with weight, 15 different falls, on a plain slope.
+- Weak: it bounced like rubber; in the ostrich fall her head could be seen under the sand; the hay lay on the slope like a hat; the broken pot around her neck looked like a flute; the ball of sand had corners.
+- Changed: sand takes the bounce away, a mound around the head, hay without corners that follows the slope, a jagged collar, a round ball.
+
+**Round 2.** The same falls in the real game, all 15 strips (`shots/fall_*.png`).
+- Weak: the camel came too late and her scarf lay on the ground beside it; the kite hid the shouting guard; she floated for a moment between belly and sitting (rock 1); the pot she wears still stood on the sand behind her; Kabir's feet sank in the ostrich fall.
+- Changed: the camel is there after a second and the scarf is stretched tight from its belly to her neck; the kite keeps to the other side; hips stay on the ground while she turns round; the pot is gone; legs always collide.
+
+| Reason | The joke |
+|---|---|
+| Landing 1 | Face first, a long slide with her feet in the air, up on her elbows, spits sand |
+| Landing 2 | Rolls up into a proud sitting pose, arm up, and tips over backwards |
+| Landing 3 | Head in the sand like an ostrich, legs kick, plop, a sandy face |
+| Rock 1 | The board stops, she does not, and it comes after her and taps her head |
+| Rock 2 | Lands running, throws up her arms, and the board takes her feet away |
+| Rock 3 | On her back, the board falls from the sky and sticks between her feet |
+| Pot 1 | Wears the pot, knocks on it, lifts it, blinks |
+| Pot 2 | Throws the pot away with pride, and it comes back down on her head |
+| Pot 3 | Sits up with the broken rim around her neck like a fine collar |
+| Cart | Dives into hay, feet wiggle, a head with straw comes out |
+| Gate | Hangs over the bar like washing, slides down, and lies there as if she had meant to |
+| Ravine | Runs on air, looks down, waves at us, drops, and the kite brings her back |
+| Caught 1 | The camel sits on her scarf, she walks off and snaps back |
+| Caught 2 | The camel licks her face while the guard shouts |
+| Storm | Rolls past as a ball of sand, stands there as a statue, shakes it off |

@@ -18,6 +18,8 @@ func expect(ok: bool, what: String) -> void:
 func _initialize() -> void:
 	_old_saves()
 	_height()
+	_falls()
+	_feet()
 	report("detail", _bad.is_empty(), "%d rules hold%s" % [_rules, "" if _bad.is_empty() else ", broken: " + "; ".join(_bad)])
 	done()
 
@@ -107,3 +109,111 @@ func _height() -> void:
 	expect(big > 0.27 and big < 0.33, "she is %.1f%% on the title" % (big * 100.0))
 	print("NOTE her height: %.1f%% in normal riding (from %.1f to %.1f), smallest at top speed on the sand %.1f%%, title %.1f%%, under 11%% in high flights for %.1f%% of the ride" % [
 		middle * 100.0, normal[normal.size() / 10] * 100.0, normal[normal.size() * 9 / 10] * 100.0, fastest[0] * 100.0, big * 100.0, 100.0 * float(small) / float(frames)])
+
+
+## Every reason has a fall of its own, and landing, rock and pot three. No foot
+## and no board is ever more than 5 cm inside the sand. Two falls count as
+## different when her joints are far apart for a good part of the time.
+func _falls() -> void:
+	var tuning: Tuning = Tuning.load_default()
+	var paths: Dictionary = {}
+	var worst: float = 0.0
+	var worst_in: String = ""
+	for entry: Dictionary in Content.read("res://content/riders.json")["riders"]:
+		for reason: int in range(1, RiderSim.Fall.size()):
+			var kinds: int = FallBody.VARIANTS.get(reason, 0)
+			expect(kinds >= (3 if reason in [RiderSim.Fall.LANDING, RiderSim.Fall.ROCK, RiderSim.Fall.POT] else 1), "%s has only %d falls" % [RiderSim.Fall.keys()[reason], kinds])
+			for v: int in kinds:
+				var land: Terrain = Terrain.new(3, tuning)
+				land.ensure(400.0, 0.0)
+				var events: SimEvents = SimEvents.new()
+				var stats: RunStats = RunStats.new()
+				var rider: RiderSim = RiderSim.new(tuning, land, events, Tricks.new(tuning, events, stats), stats)
+				var view: RiderView = RiderView.new()
+				view.wear(entry)
+				var fall: FallBody = FallBody.new()
+				fall.terrain = land
+				fall.forced = v
+				view.terrain = land
+				view.fall = fall
+				rider.x = 70.0
+				rider.vx = 20.0
+				rider.speed = 20.0
+				rider.y = land.y_at(rider.x) - (1.5 if reason == RiderSim.Fall.BEAM else 0.0)
+				rider.state = RiderSim.State.GROUND
+				for i: int in 20:
+					view.update(1.0 / 60.0, rider, Vector2(rider.x, rider.y), 0.0, false)
+				rider.crash(reason as RiderSim.Fall)
+				var path: PackedVector2Array = PackedVector2Array()
+				for i: int in int(float((FallBody.LENGTHS[reason] as Array)[v]) * 60.0) + 30:
+					if i < 60:
+						rider.step(1.0 / 120.0, false, false, false)
+						rider.step(1.0 / 120.0, false, false, false)
+						rider.fall = reason as RiderSim.Fall
+					view.update(1.0 / 60.0, rider, Vector2(rider.x, rider.y), rider.angle, false)
+					for k: int in FallBody.JOINTS:
+						expect(fall.p[k].is_finite(), "a joint has left the world")
+					for k: int in [FallBody.Joint.FOOT_B, FallBody.Joint.FOOT_F, FallBody.Joint.TAIL, FallBody.Joint.NOSE] as Array[int]:
+						if reason == RiderSim.Fall.RAVINE and i < 175:
+							continue
+						var sole: float = (0.085 if k < FallBody.Joint.TAIL else 0.05) * view.figure_size
+						var deep: float = fall.p[k].y + sole - land.y_at(fall.p[k].x)
+						if deep > worst:
+							worst = deep
+							worst_in = "%s of %s %d of %s at %.1f s" % [FallBody.Joint.keys()[k], RiderSim.Fall.keys()[reason], v + 1, entry["id"], fall.clock]
+					if i % 6 == 0:
+						for k: int in [FallBody.Joint.HEAD, FallBody.Joint.FOOT_F, FallBody.Joint.HAND_F] as Array[int]:
+							path.append(fall.p[k] - fall.p[FallBody.Joint.HIP])
+				expect(fall.is_done(), "%s %d never ends, %s %.2f of %.2f" % [RiderSim.Fall.keys()[reason], v + 1, fall.active, fall.clock, fall.length()])
+				if entry["id"] == "mira":
+					paths["%s %d" % [RiderSim.Fall.keys()[reason], v + 1]] = path
+				view.fall = null
+				fall.free()
+				view.free()
+	expect(worst <= 0.05, "%.0f cm inside the sand in %s" % [worst * 100.0, worst_in])
+	var names: Array = paths.keys()
+	var closest: float = 99.0
+	var pair: String = ""
+	for a: int in names.size():
+		for b: int in a:
+			var one: PackedVector2Array = paths[names[a]]
+			var two: PackedVector2Array = paths[names[b]]
+			var sum: float = 0.0
+			var count: int = mini(one.size(), two.size())
+			for i: int in count:
+				sum += one[i].distance_to(two[i])
+			if sum / float(count) < closest:
+				closest = sum / float(count)
+				pair = "%s and %s" % [names[a], names[b]]
+	expect(closest > 0.22, "%s look the same (%.2f m apart)" % [pair, closest])
+	print("NOTE falls: %d different ones, the two most alike are %s (joints %.2f m apart on average), deepest foot or board %.1f cm" % [names.size(), pair, closest, worst * 100.0])
+
+
+## Feet and board while she rides.
+func _feet() -> void:
+	var tuning: Tuning = Tuning.load_default()
+	var worst: float = 0.0
+	for s: int in 4:
+		var run: RunSim = RunSim.new(s, tuning, 0.4)
+		var bot: Bot = Bot.new(s, 0.8)
+		var view: RiderView = RiderView.new()
+		view.wear(Content.read("res://content/riders.json")["riders"][s])
+		view.terrain = run.terrain
+		run.rider.push_off()
+		var steps: int = 0
+		while run.rider.x < 1500.0 and not run.over and steps < 20000:
+			steps += 1
+			bot.step(run, run.rider.x + 40.0)
+			run.step(bot.pressed, bot.released, bot.held)
+			run.events.clear()
+			if steps % 2 == 1:
+				continue
+			view.update(1.0 / 60.0, run.rider, Vector2(run.rider.x, run.rider.y), run.rider.angle, bot.held)
+			if run.rider.state != RiderSim.State.GROUND or run.rider.state_time < 0.05 or run.rider.on_water:
+				continue
+			for k: int in [FallBody.Joint.FOOT_B, FallBody.Joint.FOOT_F, FallBody.Joint.TAIL, FallBody.Joint.NOSE] as Array[int]:
+				var at: Vector2 = view.joints[k]
+				if run.terrain.ravine_at(at.x) == null and run.terrain.ravine_at(run.rider.x) == null:
+					worst = maxf(worst, at.y + (0.085 * view.figure_size if k < FallBody.Joint.TAIL else 0.0) - run.terrain.y_at(at.x))
+		view.free()
+	expect(worst <= 0.05, "a foot or the board is %.0f cm inside the sand while riding" % (worst * 100.0))

@@ -30,9 +30,9 @@ Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release
 
 - [x] **D0** Goals have names of their own, old saves stay correct
 - [x] **D1** Closer camera
-- [ ] **D2** Riders with character and faces
-- [ ] **D3** Movement with weight
-- [ ] **D4** Funny, believable falls
+- [x] **D2** Riders with character and faces
+- [x] **D3** Movement with weight
+- [x] **D4** Funny, believable falls
 - [ ] **D5** Light and shadows
 - [ ] **D6** A living world
 - [ ] **D7** Sound that is not synthetic, version 1.3.0

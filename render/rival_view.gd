@@ -56,7 +56,8 @@ func _init() -> void:
 				towers.add_child(node)
 			else:
 				add_child(node)
-	_master.wear({"id": "master", "skin": "#8A5636", "top": "#1F2A5C", "trim": "#F7A833", "legs": "#7B1E3B", "hair": "#D8433F", "board": "#3B2430", "head": "turban"})
+	_master.wear({"id": "master", "skin": "#8A5636", "top": "#1F2A5C", "trim": "#F7A833", "legs": "#7B1E3B", "hair": "#D8433F", "board": "#3B2430", "head": "turban",
+		"build": Content.read("res://content/riders.json")["riders"][1]["build"]})
 	for node: Node2D in [_rest_string, _hot_string, _prize, _master]:
 		node.visible = false
 		add_child(node)
