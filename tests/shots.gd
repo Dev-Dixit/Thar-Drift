@@ -14,6 +14,7 @@ var _only: PackedStringArray = PackedStringArray()
 var _part: int = 0
 var _parts: int = 1
 var _count: int = 0
+var _same_game: bool = false
 var _index: int = 0
 var _size: Vector2i = Vector2i(1600, 720)
 
@@ -449,6 +450,7 @@ func _ends() -> void:
 				plan = ["go_lip", "ravine_leap", "lip_leap"]
 		if not await _fall_down(falls[i][0], falls[i][1], plan, falls[i][2], 1):
 			continue
+		_same_game = true
 		var fall: FallBody = game.view.fall
 		_play(0.10, false)
 		_play(fall.length() + 0.45, false)
@@ -469,6 +471,7 @@ func _ends() -> void:
 			item.visible = true
 		game.ui.visible = true
 		game.view.fall.forced = -1
+	_same_game = false
 	sheet.save_png(ProjectSettings.globalize_path(out + "fall_ends.png"))
 	_count += 1
 
@@ -769,6 +772,14 @@ func _fresh_game() -> void:
 
 
 func _title(time: int = 0) -> void:
+	if _same_game and game != null and game.mode != Game.Mode.LOADING:
+		# Loading again for each fall of one sheet takes longer than the falls.
+		game.go_home()
+		while game.mode != Game.Mode.TITLE:
+			game.tick(1.0 / 60.0)
+		game._held_time = time
+		_idle(1.0)
+		return
 	await _fresh_game()
 	game._held_time = time
 	while game.mode == Game.Mode.LOADING:
