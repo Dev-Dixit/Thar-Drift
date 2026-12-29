@@ -424,11 +424,88 @@ func _falls() -> void:
 	await _fall("fall_caught_1", RiderSim.Fall.CAUGHT, 0, ["go_lip"], -1, 2)
 	await _fall("fall_caught_2", RiderSim.Fall.CAUGHT, 1, ["go_lip"], -1, 1)
 	await _fall("fall_storm", RiderSim.Fall.STORM, 0, ["go_drop"], -1, 2)
+	await _ends()
+
+
+## The last pose of all falls side by side, and the same as black shapes.
+func _ends() -> void:
+	if not _mine("fall_ends"):
+		return
+	const SIZE: Vector2i = Vector2i(384, 340)
+	var sheet: Image = Image.create_empty(SIZE.x * 5, SIZE.y * 6, false, Image.FORMAT_RGB8)
+	var falls: Array = [[RiderSim.Fall.LANDING, 0, -1], [RiderSim.Fall.LANDING, 1, -1], [RiderSim.Fall.LANDING, 2, -1], [RiderSim.Fall.ROCK, 0, Element.Kind.ROCK], [RiderSim.Fall.ROCK, 1, Element.Kind.ROCK],
+		[RiderSim.Fall.ROCK, 2, Element.Kind.ROCK], [RiderSim.Fall.POT, 0, Element.Kind.POT], [RiderSim.Fall.POT, 1, Element.Kind.POT], [RiderSim.Fall.POT, 2, Element.Kind.POT], [RiderSim.Fall.CART, 0, Element.Kind.CART],
+		[RiderSim.Fall.BEAM, 0, Element.Kind.BEAM], [RiderSim.Fall.RAVINE, 0, Element.Kind.RAVINE], [RiderSim.Fall.CAUGHT, 0, -1], [RiderSim.Fall.CAUGHT, 1, -1], [RiderSim.Fall.STORM, 0, -1]]
+	for i: int in falls.size():
+		var plan: Array = ["go_drop", "lip_leap"]
+		match int(falls[i][2]):
+			Element.Kind.ROCK, Element.Kind.POT:
+				plan = ["go_lip", "rock_dance", "rock_dance", "rock_dance"]
+			Element.Kind.CART:
+				plan = ["go_lip", "cart_road"]
+			Element.Kind.BEAM:
+				plan = ["go_lip", "beam_gate"]
+			Element.Kind.RAVINE:
+				plan = ["go_lip", "ravine_leap", "lip_leap"]
+		if not await _fall_down(falls[i][0], falls[i][1], plan, falls[i][2], 1):
+			continue
+		var fall: FallBody = game.view.fall
+		_play(0.10, false)
+		_play(fall.length() + 0.45, false)
+		game.ui.visible = false
+		var corner: Vector2i = Vector2i(i % 5, i / 5 * 2) * SIZE
+		sheet.blit_rect(await _around_her(SIZE), Rect2i(Vector2i.ZERO, SIZE), corner)
+		# Only her and what she holds, in black.
+		var hidden: Array[CanvasItem] = []
+		_only_her(game.view, hidden)
+		RenderingServer.set_default_clear_color(Color.WHITE)
+		var image: Image = await _around_her(SIZE)
+		for y: int in SIZE.y:
+			for x: int in SIZE.x:
+				var tone: Color = image.get_pixel(x, y)
+				image.set_pixel(x, y, Color.WHITE if minf(tone.r, minf(tone.g, tone.b)) > 0.985 else Color.BLACK)
+		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, SIZE), corner + Vector2i(0, SIZE.y))
+		for item: CanvasItem in hidden:
+			item.visible = true
+		game.ui.visible = true
+		game.view.fall.forced = -1
+	sheet.save_png(ProjectSettings.globalize_path(out + "fall_ends.png"))
+	_count += 1
+
+
+func _around_her(size: Vector2i) -> Image:
+	var image: Image = await _capture()
+	image.convert(Image.FORMAT_RGB8)
+	var middle: Vector2 = game.view.camera.to_screen(game.view.fall.p[FallBody.Joint.HIP] + Vector2(0.2, -0.3), Vector2(image.get_size()))
+	return image.get_region(Rect2i(Vector2i(middle) - size / 2, size))
+
+
+## Hides everything that is not on the way to her.
+func _only_her(node: Node, hidden: Array[CanvasItem]) -> void:
+	for child: Node in node.get_children():
+		if child == game.view.rider_view or child == game.view.fall:
+			continue
+		if child.is_ancestor_of(game.view.fall):
+			_only_her(child, hidden)
+		elif child is CanvasItem and (child as CanvasItem).visible:
+			(child as CanvasItem).visible = false
+			hidden.append(child)
 
 
 func _fall(name: String, why: RiderSim.Fall, variant: int, plan: Array, kind: int, time: int) -> void:
 	if not _mine(name):
 		return
+	if not await _fall_down(why, variant, plan, kind, time):
+		print("SHOTS WARNING: no place for " + name)
+		return
+	_play(0.10, false)
+	var gap: float = game.view.fall.length() / 7.6
+	await _strip(name, func() -> void: _play(gap, false))
+	game.view.fall.forced = -1
+
+
+## Rides to a fitting place and lets her fall there.
+func _fall_down(why: RiderSim.Fall, variant: int, plan: Array, kind: int, time: int) -> bool:
 	await _title(time)
 	game.profile.knows_jump = true
 	game.profile.knows_flip = true
@@ -470,12 +547,9 @@ func _fall(name: String, why: RiderSim.Fall, variant: int, plan: Array, kind: in
 			for e: Element in game.run.terrain.elements:
 				e.broken = e.broken or (e.kind == Element.Kind.POT and absf(e.x0 - rider.x) < 3.0)
 		rider.crash(why)
-		_play(0.10, false)
-		var gap: float = game.view.fall.length() / 7.6
-		await _strip(name, func() -> void: _play(gap, false))
-		game.view.fall.forced = -1
-		return
-	print("SHOTS WARNING: no place for " + name)
+		return true
+	return false
+
 
 
 ## One big moment from its beginning to its end, eight frames.

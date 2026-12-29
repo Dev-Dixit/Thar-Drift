@@ -21,6 +21,7 @@ if want camera; then
   sim camera_b 100 -s tests/test_camera.gd -- --aspect=2.3333
   sim camera_c 100 -s tests/test_camera.gd -- --aspect=1.3333
 fi
+want endings && sim endings 100 -s tests/test_endings.gd
 want detail && sim detail 100 -s tests/test_detail.gd
 want unit && sim audio 100 -s tests/test_audio.gd
 if want terrain; then
@@ -55,6 +56,7 @@ show terrain terrain_a terrain_b
 show moments moments
 show again again
 show detail detail
+show endings endings
 show camera camera_a camera_b camera_c
 show bot bot
 show shapes shapes_a shapes_b

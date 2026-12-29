@@ -616,6 +616,11 @@ func _lie(root: Vector2, angle: float, link: float) -> float:
 	return lerp_angle(angle, left if cos(angle) < 0.35 else atan(s), clampf(deep * 6.0, 0.0, 1.0))
 
 
+## Eyes shut, as long as this is called.
+func doze() -> void:
+	_blink_left = 0.2
+
+
 ## Eyes that blink and look, brows, and three mouths.
 func _face(dt: float, neck: Vector2, nod: float) -> void:
 	_blink -= dt

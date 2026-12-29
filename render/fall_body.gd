@@ -25,10 +25,10 @@ const VARIANTS: Dictionary = {
 	RiderSim.Fall.LANDING: 3, RiderSim.Fall.ROCK: 3, RiderSim.Fall.POT: 3, RiderSim.Fall.RAVINE: 1,
 	RiderSim.Fall.CAUGHT: 2, RiderSim.Fall.BEAM: 1, RiderSim.Fall.CART: 1, RiderSim.Fall.STORM: 1,
 }
-## When the last joke is over and the results may come.
+## When the last joke is over and the results may come. The last pose goes on.
 const LENGTHS: Dictionary = {
-	RiderSim.Fall.LANDING: [3.9, 3.2, 3.5], RiderSim.Fall.ROCK: [3.2, 3.4, 3.4], RiderSim.Fall.POT: [3.7, 3.8, 3.4], RiderSim.Fall.RAVINE: [3.6],
-	RiderSim.Fall.CAUGHT: [3.5, 3.5], RiderSim.Fall.BEAM: [3.7], RiderSim.Fall.CART: [3.4], RiderSim.Fall.STORM: [3.9],
+	RiderSim.Fall.LANDING: [3.9, 3.9, 3.3], RiderSim.Fall.ROCK: [4.0, 3.8, 4.1], RiderSim.Fall.POT: [3.9, 4.2, 3.7], RiderSim.Fall.RAVINE: [3.8],
+	RiderSim.Fall.CAUGHT: [4.1, 3.8], RiderSim.Fall.BEAM: [4.0], RiderSim.Fall.CART: [3.8], RiderSim.Fall.STORM: [4.3],
 }
 const PLAYER: Vector2 = Vector2(0.0, 0.15)
 
@@ -46,6 +46,12 @@ var gaze: Vector2 = Vector2(1, 0)
 var camel_x: float = 1.0e9
 var camel_reach: float = 0.0
 var camel_sits: float = 0.0
+## How she ends this time, when that begins, and when the results may come.
+var ending: int = -1
+var _end_from: float = 0.0
+var _end_at: float = 0.0
+## 1 while the kite carries her: it flies right above her then.
+var kite_lift: float = 0.0
 var p: PackedVector2Array = PackedVector2Array()
 var _old: PackedVector2Array = PackedVector2Array()
 var _view: WeakRef = null
@@ -75,6 +81,7 @@ var _hay: MeshInstance2D = MeshInstance2D.new()
 var _straw: MeshInstance2D = MeshInstance2D.new()
 var _ball: MeshInstance2D = MeshInstance2D.new()
 var _stars: MeshInstance2D = MeshInstance2D.new()
+var _sleep: MeshInstance2D = MeshInstance2D.new()
 var _collar: MeshInstance2D = MeshInstance2D.new()
 var _scarf: MeshInstance2D = MeshInstance2D.new()
 var _mound: MeshInstance2D = MeshInstance2D.new()
@@ -92,10 +99,11 @@ func _init() -> void:
 	_straw.mesh = _draw_straw()
 	_ball.mesh = _draw_ball()
 	_stars.mesh = _draw_stars()
+	_sleep.mesh = _draw_sleep()
 	_mound.mesh = _draw_mound()
 	_scarf.mesh = _draw_scarf()
 	_collar.mesh = _draw_collar()
-	for item: MeshInstance2D in [_hay, _pot, _straw, _ball, _stars, _collar, _mound, _scarf] as Array[MeshInstance2D]:
+	for item: MeshInstance2D in [_hay, _pot, _straw, _ball, _stars, _sleep, _collar, _mound, _scarf] as Array[MeshInstance2D]:
 		item.material = soft
 		item.visible = false
 		add_child(item)
@@ -127,8 +135,7 @@ func is_done() -> bool:
 
 
 func length() -> float:
-	var all: Array = LENGTHS.get(reason, [2.6])
-	return all[mini(variant, all.size() - 1)]
+	return _end_at
 
 
 static func _draw_collar() -> ArrayMesh:
@@ -159,9 +166,11 @@ static func _draw_mound() -> ArrayMesh:
 	for k: int in 41:
 		var x: float = -1.0 + float(k) / 20.0
 		points.append(Vector2(x * 0.95, 0.10 - 0.36 * pow(0.5 + 0.5 * cos(x * PI), 0.8)))
-	points.append(Vector2(0.72, 0.42))
-	points.append(Vector2(-0.72, 0.42))
-	s.poly(points, Color(1.10, 1.07, 1.02), Color.WHITE)
+	# Round below as well, so no corner shows in front of the hill.
+	for k: int in 9:
+		var a: float = PI * float(k + 1) / 10.0
+		points.append(Vector2(0.93 * cos(a), 0.10 + 0.27 * sin(a)))
+	s.poly(points, Color(1.10, 1.07, 1.02), Color(1, 1, 1, 0))
 	return s.build()
 
 
@@ -224,6 +233,17 @@ static func _draw_ball() -> ArrayMesh:
 	return s.build()
 
 
+## Three letters that rise from a sleeping head.
+static func _draw_sleep() -> ArrayMesh:
+	var s: Shape = Shape.new()
+	for k: int in 3:
+		var at: Vector2 = Vector2(0.24 * float(k), -0.30 * float(k))
+		var size: float = 0.09 + 0.035 * float(k)
+		for line: PackedVector2Array in [PackedVector2Array([at + Vector2(-size, -size), at + Vector2(0, -size), at + Vector2(size, -size)]), PackedVector2Array([at + Vector2(size, -size), at, at + Vector2(-size, size)]), PackedVector2Array([at + Vector2(-size, size), at + Vector2(0, size), at + Vector2(size, size)])] as Array[PackedVector2Array]:
+			s.stroke(line, 0.05, 0.05, Color("#FFF4DF"))
+	return s.build()
+
+
 static func _draw_stars() -> ArrayMesh:
 	# Three little kites circle over a dizzy head.
 	var s: Shape = Shape.new()
@@ -246,9 +266,14 @@ func begin(view: RiderView, rider: RiderSim, at: Vector2) -> void:
 	camel_x = 1.0e9
 	camel_reach = 0.0
 	camel_sits = 0.0
+	kite_lift = 0.0
 	reason = rider.fall
-	var kinds: int = VARIANTS.get(reason, 1)
-	variant = forced % kinds if forced >= 0 else posmod(hash(Vector2i(seed_value, int(rider.x * 8.0))), kinds)
+	var wish: int = forced if forced >= 0 else posmod(hash(Vector2i(seed_value, int(rider.x * 8.0))), int(VARIANTS.get(reason, 1)))
+	var choice: Array = FallEndings.choose(reason, wish, -1 if forced >= 0 else ending)
+	variant = choice[0]
+	ending = choice[1]
+	_end_from = choice[2]
+	_end_at = choice[3]
 	_view = weakref(view)
 	_scarf.modulate = view.scarf_color
 	_z = view.figure_size
@@ -503,6 +528,24 @@ func _pose(frame: float, lean: float, nod: float, foot_b: Vector2, foot_f: Vecto
 	_pull(Joint.HAND_F, hip + ((neck + hand_f) * _z).rotated(frame), strength)
 
 
+## A body that hangs the wrong way turns round her hip, at most this far a
+## step. A pull alone would press legs or chest straight through her.
+func _turn_upright(legs: float, most: float) -> void:
+	_turn_part([Joint.NECK, Joint.HEAD, Joint.ELBOW_B, Joint.ELBOW_F, Joint.HAND_B, Joint.HAND_F], Joint.NECK, -PI * 0.5, most)
+	_turn_part([Joint.KNEE_B, Joint.FOOT_B], Joint.FOOT_B, legs, most)
+	_turn_part([Joint.KNEE_F, Joint.FOOT_F], Joint.FOOT_F, legs, most)
+
+
+func _turn_part(part: Array[int], lead: int, to: float, most: float) -> void:
+	var hip: Vector2 = p[Joint.HIP]
+	var off: float = wrapf(to - (p[lead] - hip).angle(), -PI, PI)
+	if absf(off) < 0.8:
+		return
+	for k: int in part:
+		p[k] = hip + (p[k] - hip).rotated(clampf(off, -most, most))
+		_old[k] = p[k] - (hip - _old[Joint.HIP])
+
+
 ## How her body lies right now, 0 is upright.
 func _turned() -> float:
 	return (p[Joint.NECK] - p[Joint.HIP]).angle() + PI * 0.5
@@ -592,6 +635,11 @@ func _place_board(at: Vector2, angle: float, strength: float) -> void:
 
 func _play(view: RiderView) -> void:
 	_free = 0.0
+	if clock >= _end_from:
+		FallEndings.play(self, view, clock - _end_from)
+		if reason == RiderSim.Fall.RAVINE:
+			_board_back()
+		return
 	match reason:
 		RiderSim.Fall.ROCK:
 			_play_rock(view)
@@ -806,6 +854,7 @@ func _play_rock(view: RiderView) -> void:
 			view.feel(RiderView.Mood.DIZZY if t < 1.35 else RiderView.Mood.CALM if t < 2.2 else RiderView.Mood.SCARED if t < 2.35 else RiderView.Mood.PROUD, 0.2)
 			gaze = Vector2(0.2, -1.0) if t > 1.35 and t < 2.12 else PLAYER
 			var lean_on: float = _after(2.45, 2.65)
+			_x1 = p[Joint.HIP].x
 			_sit(-0.50 * look, Vector2(-0.32, 0.44), Vector2(0.32, 0.40).lerp(Vector2(0.62, -0.08), lean_on), 0.09 * _after(0.9, 1.2))
 		var bx: float = p[Joint.HIP].x + 1.02 * _z
 		if t < 2.12:
@@ -1000,6 +1049,7 @@ func _play_ravine(view: RiderView) -> void:
 			cue.emit("twang")
 			_x0 = p[Joint.HIP].x
 			_hard = p[Joint.HIP].y
+		_turn_upright(PI * 0.5, 0.08)
 		var up: float = _after(2.05, 2.80)
 		var side: float = _edge
 		var goal: Vector2 = Vector2(lerpf(_x0, side, up * up), lerpf(_hard, terrain.y_at(side) - 0.55, up) - 3.4 * sin(up * PI))
@@ -1021,11 +1071,17 @@ func _play_ravine(view: RiderView) -> void:
 		_lie_down(0.10)
 		view.feel(RiderView.Mood.DIZZY if t < 3.05 else RiderView.Mood.CALM, 0.2)
 		gaze = PLAYER
-	if t < 2.85:
+	if t < 2.60:
 		_place_board(Vector2((_x0 + _x1) * 0.5 if t > 2.1 else p[Joint.TAIL].x + 1.0, _start.y + 9.0 * t * t), 2.0 * t, 0.10)
 	else:
-		var edge: float = _edge - 1.9
-		_place_board(Vector2(edge, terrain.y_at(edge) - 0.08 - 3.0 * (1.0 - _after(2.95, 3.25))), _slope(edge) + 2.0 * (1.0 - _after(2.95, 3.25)), 0.3)
+		_board_back()
+
+
+## Her board comes flying out of the ravine and lands behind her.
+func _board_back() -> void:
+	var edge: float = _edge - 2.7
+	var up: float = 1.0 - _after(2.75, 3.15)
+	_place_board(Vector2(edge, terrain.y_at(edge) - 0.08 - 3.0 * up), _slope(edge) + 2.0 * up, 0.3)
 
 
 func _play_caught(view: RiderView) -> void:
@@ -1132,18 +1188,18 @@ func _show_things() -> void:
 	_pot.visible = false
 	_collar.visible = false
 	_hay.visible = reason == RiderSim.Fall.CART and t > 0.12
-	_straw.visible = reason == RiderSim.Fall.CART and t > 2.0
+	_straw.visible = reason == RiderSim.Fall.CART and t > 2.0 and ending != FallEndings.End.BURIED
 	_ball.visible = reason == RiderSim.Fall.STORM and t < 1.62
 	_mound.visible = reason == RiderSim.Fall.LANDING and variant == 2 and t > 0.42
 	if _mound.visible:
-		var low: float = _after(2.05, 2.2)
+		var low: float = _after(2.05, 2.2) if ending != FallEndings.End.BURIED else 0.0
 		_mound.position = Vector2(_x0, terrain.y_at(_x0) + 0.10 * low)
 		_mound.rotation = _slope(_x0)
 		_mound.scale = Vector2(1.0 + 0.2 * low, _after(0.40, 0.50) * (1.0 - 0.55 * low))
 	var dizzy: bool = false
 	match reason:
 		RiderSim.Fall.LANDING:
-			dizzy = variant == 1 and t > 0.98 and t < 1.55 or variant == 1 and t > 2.55
+			dizzy = variant == 1 and t > 0.98 and t < 1.55
 		RiderSim.Fall.ROCK:
 			dizzy = variant == 0 and t > 2.14 and t < 2.75
 		RiderSim.Fall.BEAM:
@@ -1161,6 +1217,11 @@ func _show_things() -> void:
 		# Thinner the further she pulls.
 		_scarf.scale = Vector2(way.length(), clampf(1.9 / maxf(way.length(), 1.0), 0.55, 1.3) * minf((camel_sits - 0.3) * 2.0, 1.0))
 	_stars.visible = dizzy
+	_sleep.visible = ending == FallEndings.End.ASLEEP and t > _end_from + 0.6
+	if _sleep.visible:
+		_sleep.position = head + Vector2(0.30, -0.45) * _z
+		_sleep.rotation = 0.10 * sin(t * 1.7)
+		_sleep.scale = Vector2.ONE * _z * (0.92 + 0.10 * sin(t * 2.4)) * _after(_end_from + 0.6, _end_from + 0.9)
 	if dizzy:
 		_stars.position = head + Vector2(0, -0.42 * _z)
 		_stars.scale = Vector2(1.0, 0.36) * _z
@@ -1187,6 +1248,8 @@ func _show_things() -> void:
 	_pot.modulate = Color.WHITE
 	if variant == 0:
 		var lift: float = _after(2.55, 2.85)
+		if ending == FallEndings.End.HAT and t > _end_from:
+			lift = 1.0 - 0.30 * (0.5 - 0.5 * cos((t - _end_from) * 2.6)) * smoothstep(0.1, 0.5, t - _end_from)
 		_pot.position = head + Vector2(0.0, -0.05 - 0.62 * lift).rotated(nod) * _z
 		_pot.rotation = nod + 0.10 * sin(t * 40.0) * _after(1.62, 1.66) * (1.0 - _after(2.05, 2.15)) + 0.20 * lift
 	elif variant == 1:

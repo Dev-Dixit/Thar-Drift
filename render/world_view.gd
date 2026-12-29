@@ -344,6 +344,7 @@ func update(dt: float, alpha: float) -> void:
 		if fall.camel_x < 1.0e8:
 			# Out of the way of the camel and its angry rider.
 			holder.x += 5.6
+		holder += Vector2(2.5, -1.1) * fall.kite_lift
 	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, breeze)
 	Laps.lap(Laps.Part.KITE)
 	_light(at, rider)
