@@ -5,6 +5,10 @@ extends SceneTree
 const FAR: float = 0.24
 ## The furthest she may fly up from where she fell, in metres.
 const HIGHEST: float = 6.0
+## The furthest her hips, neck and head may be drawn from one picture to the next when
+## the fall begins, up or down, in metres.
+const POP: float = 0.6
+var _pop: float = 0.0
 var _failed: PackedStringArray = PackedStringArray()
 
 
@@ -72,10 +76,12 @@ func _init() -> void:
 	var thrown: float = _thrown(land, tuning)
 	if thrown > HIGHEST:
 		_failed.append("a head first landing throws her %.1f m up" % thrown)
+	if _pop > POP:
+		_failed.append("she pops %.2f m out of the sand between two pictures" % _pop)
 	var twice: int = _twice(land, tuning)
 	if twice > 0:
 		_failed.append("the same ending came twice in a row %d times" % twice)
-	var words: String = "%d last poses, the two most alike are %s (%.2f m apart, %.2f needed), %d sit (3 allowed), the stillest moves %.2f m in 3 s, same ending twice in a row: %d of 160, head first she flies %.1f m up at most (%.0f allowed)" % [names.size(), pair, closest, FAR, sitting.size(), stillest, twice, thrown, HIGHEST]
+	var words: String = "%d last poses, the two most alike are %s (%.2f m apart, %.2f needed), %d sit (3 allowed), the stillest moves %.2f m in 3 s, same ending twice in a row: %d of 160, head first she flies %.1f m up at most (%.0f allowed) and her trunk moves %.2f m between two pictures (%.1f allowed)" % [names.size(), pair, closest, FAR, sitting.size(), stillest, twice, thrown, HIGHEST, _pop, POP]
 	if _failed.is_empty():
 		print("PASS endings | " + words)
 	else:
@@ -96,8 +102,14 @@ func _thrown(land: Terrain, tuning: Tuning) -> float:
 				view.fall.forced = v
 				var rider: RiderSim = _fall(view, land, tuning, reason, 90.0 + 4.0 * float(turn), TAU * float(turn) / 8.0)
 				var from: float = rider.y
+				var drawn: PackedVector2Array = view.joints.duplicate()
 				for i: int in 300:
 					_step(view, rider, reason, i)
+					if i < 15:
+						# Hands and feet swing fast on their own, her trunk must not.
+						for k: int in [FallBody.Joint.HIP, FallBody.Joint.NECK, FallBody.Joint.HEAD] as Array[int]:
+							_pop = maxf(_pop, absf(view.joints[k].y - drawn[k].y))
+						drawn = view.joints.duplicate()
 					worst = maxf(worst, from - view.fall.p[FallBody.Joint.HIP].y)
 				view.fall.free()
 				view.free()
