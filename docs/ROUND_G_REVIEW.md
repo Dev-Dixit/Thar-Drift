@@ -5,7 +5,7 @@
 | Check | 1.3.1 (74ef4b2) | now |
 |---|---|---|
 | `test_endings`: head first she flies up, 6 m allowed | FAIL, 138.5 m | PASS, 2.4 m |
-| `test_endings`: her trunk between two pictures, 0.6 m allowed | FAIL | PASS |
+| `test_endings`: her trunk between two pictures, 0.6 m allowed | FAIL, 3.88 m (2.40 m after the first fix) | PASS, 0.60 m |
 | `test_saves`: a kite won just before a fall | FAIL, lost | PASS |
 | `test_falls`: 220 real falls, uneven frames of 17 to 100 ms | FAIL, 27 out of the picture | PASS, 0 of 225 |
 
@@ -33,4 +33,4 @@ Landings are set head first, as in the bug. Moments: before, 17 ms, 50 ms, 0.15,
 | Guard 2, camel | Same, the crawl reads better. |
 | Storm | Same, rolls up into a ball of sand. |
 
-Round 1 showed her popping out of the sand between two pictures (2.6 m). Round 2 lets her come up in a quarter of a second (decision 92).
+Round 1 showed her popping out of the sand between two pictures (2.4 m). Round 2 lets her come up in a third of a second (decision 92).

@@ -110,4 +110,4 @@ Where these disagree with decisions 1 to 23, these win.
 89. **She is lifted out of the sand in one piece before a fall begins.** Upside down she is drawn with her head deep in the sand, and pushing the joints out one by one gave them over 100 m/s: she flew up to 183 metres and the camera lost her. No joint moves faster than 36 m/s any more.
 90. **What she won is also written when the app is put away during a fall.** This closes a gap that decision 80 opened.
 91. **She may not bounce off the sand faster than 6.5 m/s.** Real rides with a flip held into the ground (`tests/test_falls.gd`) showed that a fast spin still pushed her 7 metres up after decision 89. Only the pull of the kite in a ravine goes higher, on purpose.
-92. **For the eye she comes up out of the sand in a quarter of a second.** The body starts on top of it (decision 89), but drawn like that her trunk jumped 2.6 metres within one picture.
+92. **For the eye every fall starts from the pose she had before.** The body starts on top of the sand (decision 89), but drawn like that her trunk jumped 2.4 metres within one picture. The difference fades away over a third of a second.

@@ -23,8 +23,9 @@ const FASTEST: float = 36.0
 ## Sand throws nobody up faster than this. It is the hardest throw a fall
 ## begins with, all others come from her own legs pushing off while she spins.
 const BOUNCE: float = 6.5
-## How long she takes to come up when she went into the sand head first.
-const RISE: float = 0.26
+## How long the eye needs to follow from the pose she had into the fall, and up
+## out of the sand if she went in head first.
+const RISE: float = 0.38
 ## Thickness of the body at each joint, in figure units.
 const RADIUS: PackedFloat32Array = [0.16, 0.12, 0.225, 0.085, 0.085, 0.088, 0.088, 0.055, 0.055, 0.045, 0.045, 0.06, 0.06]
 ## What still touches the sand while her head is stuck in it.
@@ -80,9 +81,9 @@ var _x1: float = 0.0
 var _hard: float = 0.0
 var _edge: float = 0.0
 var _free: float = 0.0
-## How deep she and her board still are in the sand for the eye. The body itself
-## starts on top of it.
-var _sunk: Vector2 = Vector2.ZERO
+## From where the body starts to where she was drawn last. It fades away, so no
+## part of her jumps from one picture to the next.
+var _seen: PackedVector2Array = PackedVector2Array()
 var _turn0: float = 0.0
 ## When she began to sit down.
 var _sat: float = 0.0
@@ -102,6 +103,7 @@ var _mound_look: ShaderMaterial = ShaderMaterial.new()
 func _init() -> void:
 	p.resize(JOINTS)
 	_old.resize(JOINTS)
+	_seen.resize(JOINTS)
 	_rest.resize(11)
 	var soft: ShaderMaterial = ShaderMaterial.new()
 	soft.shader = load("res://render/shaders/soft.gdshader")
@@ -300,10 +302,11 @@ func begin(view: RiderView, rider: RiderSim, at: Vector2) -> void:
 	_hard = clampf(rider.vx / 0.62, 6.0, 30.0)
 	for k: int in JOINTS:
 		p[k] = view.joints[k]
-	_sunk = Vector2.ZERO
+		_seen[k] = p[k]
 	if reason != RiderSim.Fall.RAVINE:
-		_sunk = Vector2(_out_of_the_sand(0, BODY), _out_of_the_sand(BODY, JOINTS))
-		if _sunk.x > 0.5:
+		var deep: float = _out_of_the_sand(0, BODY)
+		_out_of_the_sand(BODY, JOINTS)
+		if deep > 0.5:
 			sand.emit(Vector2(p[Joint.HEAD].x, terrain.y_at(p[Joint.HEAD].x)), 16, 5.0)
 	match reason:
 		RiderSim.Fall.LANDING:
@@ -386,9 +389,12 @@ func update(dt: float, rider: RiderSim, at: Vector2) -> void:
 		_move()
 		_play(view)
 		_solve()
-	var still: Vector2 = _sunk * (1.0 - smoothstep(0.0, RISE, clock))
+		if clock < STEP * 1.5:
+			for k: int in JOINTS:
+				_seen[k] -= p[k]
+	var still: float = 1.0 - smoothstep(0.0, RISE, clock)
 	for k: int in JOINTS:
-		view.joints[k] = p[k] + Vector2(0, still.x if k < BODY else still.y)
+		view.joints[k] = p[k] + _seen[k] * still if clock > 0.0 else _seen[k]
 	view.position = view.joints[Joint.HIP]
 	view.rotation = 0.0
 	view.puppet.set_cover(_cover)
