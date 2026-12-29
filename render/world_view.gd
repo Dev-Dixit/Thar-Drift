@@ -17,6 +17,10 @@ const LAYERS: Array[Dictionary] = [
 		"kinds": [["", "", "tree0", "", "", ""], ["", "", "", "tree0", "", ""], ["tree0", "", "", "", "tree0", ""]]},
 ]
 const LAYER_UNITS: float = 20.0
+## The rim around the picture, as a share of it, and where the first dunes
+## always cover the sky.
+const OVER: float = 0.12
+const SKY_END: float = 0.66
 
 var palette: Palette = Palette.new()
 var camera: CameraRig
@@ -39,6 +43,8 @@ var _sky: MeshInstance2D = MeshInstance2D.new()
 var _sky_material: ShaderMaterial = ShaderMaterial.new()
 var _layers: Array[DuneLayer] = []
 var _world: Node2D = Node2D.new()
+## Everything that leans with the camera: sky, far dunes and the world.
+var _stage: Node2D = Node2D.new()
 var _shadows: Shadows = Shadows.new()
 var _sun_up: float = 0.8
 var _sun_power: float = 1.0
@@ -82,17 +88,21 @@ const MAX_FLOWERS: int = 72
 func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 	camera = CameraRig.new(tuning)
 	var quad: ArrayMesh = _unit_quad()
-	_sky.mesh = quad
+	_sky.mesh = _grid(1, 1, SKY_END)
 	_sky_material.shader = load("res://render/shaders/sky.gdshader")
 	_sky.material = _sky_material
-	add_child(_sky)
-	for config: Dictionary in LAYERS:
+	add_child(_stage)
+	_stage.add_child(_sky)
+	for i: int in LAYERS.size():
+		var config: Dictionary = LAYERS[i].duplicate()
+		if i + 1 < LAYERS.size():
+			config["depth"] = _covered(config, LAYERS[i + 1])
 		var layer: DuneLayer = DuneLayer.new(config)
 		_layers.append(layer)
-		add_child(layer)
-	_weather = WeatherView.new(quad)
-	add_child(_weather.back)
-	add_child(_world)
+		_stage.add_child(layer)
+	_weather = WeatherView.new(_grid(104, 48, 1.0 + OVER))
+	_stage.add_child(_weather.back)
+	_stage.add_child(_world)
 	_make_flowers()
 	var light: Shape = Shape.new()
 	light.glow(Vector2.ZERO, 4.6, Color(1.0, 0.80, 0.56, 0.34))
@@ -140,6 +150,41 @@ func _make_ring() -> void:
 	m.shader = load("res://render/shaders/soft.gdshader")
 	_ring.material = m
 	_ring.visible = false
+
+
+## How deep a layer has to be until the next one hides it: from its own crests
+## to the lowest valley of the next, with room for bouncing, zoom and leaning.
+static func _covered(config: Dictionary, next: Dictionary) -> float:
+	var size: float = config["size"]
+	var next_size: float = next["size"]
+	var base: float = config["base"]
+	var next_base: float = next["base"]
+	var follow: float = config["follow"]
+	var next_follow: float = next["follow"]
+	var lean: float = config["tilt"]
+	var next_lean: float = next["tilt"]
+	return 1.25 * ((next_base - base) * LAYER_UNITS + 1.26 * size + 0.46 * next_size + 9.0 * (next_follow - follow) + 24.0 * (next_lean - lean) + 1.5)
+
+
+## A sheet over the picture, with a rim that shows when the camera leans.
+static func _grid(columns: int, rows: int, end: float) -> ArrayMesh:
+	var v: PackedVector2Array = PackedVector2Array()
+	var index: PackedInt32Array = PackedInt32Array()
+	for row: int in rows + 1:
+		for k: int in columns + 1:
+			v.append(Vector2(lerpf(-OVER, 1.0 + OVER, float(k) / float(columns)), lerpf(-OVER, end, float(row) / float(rows))))
+			if row > 0 and k > 0:
+				var b: int = v.size() - 1
+				var up: int = b - columns - 1
+				index.append_array(PackedInt32Array([up - 1, up, b, up - 1, b, b - 1]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = v
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func _unit_quad() -> ArrayMesh:
@@ -218,9 +263,7 @@ func update(dt: float, alpha: float) -> void:
 	var angle: float = lerp_angle(rider.prev_angle, rider.angle, alpha)
 	var screen: Vector2 = get_viewport_rect().size
 	camera.aspect = screen.x / screen.y
-	camera.follow_chase(dt, run.chaser.state == ChaserSim.State.CHASE)
-	camera.duel_y = run.duel.kite.y if run.duel.is_active() else 1.0e9
-	camera.feel(dt, rider.state == RiderSim.State.GLIDE, rider.state == RiderSim.State.CRASH)
+	camera.follow(dt, run)
 	if fall.active:
 		# The camera stays with her, whatever she does.
 		var body: Vector2 = fall.p[FallBody.Joint.HIP]
@@ -230,31 +273,46 @@ func update(dt: float, alpha: float) -> void:
 	var unit: float = screen.x / camera.shown_width()
 	_world.scale = Vector2(unit, unit)
 	_world.position = screen * 0.5 - Vector2(camera.x, camera.y) * unit
+	_stage.rotation = -camera.tilt
+	_stage.position = screen * 0.5 - (screen * 0.5).rotated(-camera.tilt)
 	_place_layers(dt, screen)
+	Laps.lap(Laps.Part.CAMERA)
 	_paint(false)
+	Laps.lap(Laps.Part.COLOURS)
 	_react(at)
+	Laps.lap(Laps.Part.EVENTS)
 	var left: float = camera.left()
 	var right: float = camera.right()
 	_ground.track(at.x, rider.state == RiderSim.State.GROUND and not rider.on_water)
-	_ground.push_tracks(_world.position.x, unit)
+	_ground.push_tracks(_world.global_position, camera.tilt, unit)
 	_ground.update(run.terrain, left, right, false)
+	Laps.lap(Laps.Part.GROUND)
 	_elements.update(run.terrain, left, right, run.tuning.rope_sag, dt)
+	Laps.lap(Laps.Part.THINGS)
 	_roadside.update(run.terrain, left)
-	RenderingServer.global_shader_parameter_set("g_pass", Vector4(_world.position.x + at.x * unit, _world.position.y + (at.y - 1.0) * unit, unit, clampf((rider.vx - 4.0) / 14.0, 0.0, 1.4)))
+	Laps.lap(Laps.Part.ROADSIDE)
+	var here: Vector2 = camera.to_screen(at + Vector2(0, -1), screen)
+	RenderingServer.global_shader_parameter_set("g_pass", Vector4(here.x, here.y, unit, clampf((rider.vx - 4.0) / 14.0, 0.0, 1.4)))
 	life.breeze = breeze
 	life.update(dt, run.terrain, rider, at, left, right, palette.lamp)
+	Laps.lap(Laps.Part.LIFE)
 	_flock.update(dt, run.terrain, at, palette.colors[Palette.NEAR])
+	Laps.lap(Laps.Part.LIFE)
 	_chaser.guest_x = fall.camel_x if fall.active else 1.0e9
 	_chaser.guest_reach = fall.camel_reach
 	_chaser.guest_sits = fall.camel_sits
 	_chaser.update(dt, run.chaser, alpha, run.terrain, at + Vector2(0, -0.4), rider.is_flying())
+	Laps.lap(Laps.Part.CHASE)
 	_rivals.update(dt, run, alpha, left, right, prize)
+	Laps.lap(Laps.Part.RIVALS)
 	_foreground.update(camera, screen, run.seed_value, palette.colors[Palette.NEAR])
+	Laps.lap(Laps.Part.FRONT)
 	_moments.update(dt, run, alpha, camera, screen)
 	_foreground.modulate.a = 1.0 - _moments.deep
 	_foreground.visible = _moments.deep < 0.99
 	journey.update(dt, run, camera)
 	ghost.update(dt, daily, run.time)
+	Laps.lap(Laps.Part.MOMENTS)
 	# Kabir's drum: a ring in the sand below him closes in until the beat.
 	_beat.visible = rider.ability == RiderSim.Ability.BEAT and rider.is_flying() and camera.title < 0.5
 	if _beat.visible:
@@ -272,12 +330,13 @@ func update(dt: float, alpha: float) -> void:
 		_ring.scale = Vector2(0.6 + 4.4 * grow, 0.25 + 1.1 * grow)
 		_ring.modulate.a = 1.0 - _ring_time / 0.55
 	_show_flowers(left, right)
+	Laps.lap(Laps.Part.THINGS)
 	rider_view.kite = kite_view.kite_at
 	fall.seed_value = run.seed_value
 	_watch(dt, rider)
 	rider_view.update(dt, rider, at, angle, held)
-	kite_view.ceiling = camera.top() + 1.15 if camera.title < 0.5 else -100000.0
-	kite_view.edge = camera.left() + 1.3
+	Laps.lap(Laps.Part.RIDER)
+	kite_view.stay_in(camera)
 	var holder: Vector2 = at
 	if fall.active:
 		holder = fall.p[FallBody.Joint.HIP] + Vector2(0, 0.9)
@@ -286,13 +345,17 @@ func update(dt: float, alpha: float) -> void:
 			# Out of the way of the camel and its angry rider.
 			holder.x += 5.6
 	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, breeze)
+	Laps.lap(Laps.Part.KITE)
 	_light(at, rider)
+	Laps.lap(Laps.Part.SHADOWS)
 	_halo.position = at + Vector2(0, -0.9)
 	_trail(dt, rider, at)
+	Laps.lap(Laps.Part.SPRAY)
 	_dust.set_unit(unit)
 	_bits.set_unit(unit)
 	_grains.set_unit(unit)
 	_weather.update(dt, screen, run.ambience, rider, _shift, palette.colors, reduced_motion)
+	Laps.lap(Laps.Part.WEATHER)
 	_sky.scale = screen
 	_sky_material.set_shader_parameter("aspect", camera.aspect)
 	_sky_material.set_shader_parameter("flash", _weather.flash * _weather.flash)
@@ -313,6 +376,8 @@ func _light(at: Vector2, rider: RiderSim) -> void:
 	var bolt: float = smoothstep(0.55, 0.8, _weather.flash)
 	_shadows.light(lerpf(_sun_up, 0.9, bolt), lerpf(0.74 * _sun_power, 0.95, bolt), bolt)
 	_shadows.start()
+	_shadows.left = camera.left() - 2.0
+	_shadows.right = camera.right() + 2.0
 	var lamp: float = clampf(palette.lamp, 0.0, 1.0)
 	if fall.active:
 		var hip: Vector2 = fall.p[FallBody.Joint.HIP]

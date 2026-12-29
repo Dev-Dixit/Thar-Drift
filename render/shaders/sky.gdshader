@@ -61,7 +61,8 @@ void fragment() {
 	}
 	float x = p.x + drift;
 	float band = 0.0;
-	for (int i = 0; i < 5; i++) {
+	// No cloud reaches further down than this.
+	for (int i = 0; i < 5 && UV.y < 0.46; i++) {
 		float k = float(i);
 		float lane = mod(k * 0.77 + 0.3 - x * (0.35 + 0.1 * k), 3.6) - 0.6;
 		band = max(band, cloud(p, vec2(lane, 0.13 + 0.062 * k + 0.02 * sin(k * 5.0)), vec2(0.42 + 0.10 * sin(k * 3.0), 0.024 + 0.005 * k)) * (0.55 - 0.05 * k));

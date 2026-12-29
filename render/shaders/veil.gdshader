@@ -14,12 +14,14 @@ float soft(vec2 p) {
 	return sin(p.x + sin(p.y * 1.7 + p.x * 0.3) * 1.3) * sin(p.y * 1.3 + sin(p.x * 0.7) * 1.1);
 }
 
-void fragment() {
+// Dust and beams are soft, so a grid of corners is enough to work them out.
+varying vec4 v_color;
+
+void vertex() {
 	vec2 p = vec2(UV.x * aspect, UV.y);
 	vec2 q = vec2(p.x * 1.6 + scroll + g_time * 1.6, p.y * 5.0 - p.x * 1.1);
 	float f = 0.5 + 0.3 * soft(q) + 0.2 * soft(q * vec2(2.3, 2.1) + vec2(g_time * 1.3, 3.0));
 	float a = strength * mix(0.72, 1.0, f);
-	float n = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	vec3 c = color.rgb;
 	if (beams > 0.004) {
 		vec2 d = p - vec2(sun_at.x * aspect, sun_at.y);
@@ -29,5 +31,10 @@ void fragment() {
 		c = mix(c, beam_color.rgb, b / max(a + b, 0.001));
 		a = a + b * (1.0 - a);
 	}
-	COLOR = vec4(c, clamp(a + (n - 0.5) / 128.0, 0.0, 1.0));
+	v_color = vec4(c, a);
+}
+
+void fragment() {
+	float n = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	COLOR = vec4(v_color.rgb, clamp(v_color.a + (n - 0.5) / 128.0, 0.0, 1.0));
 }

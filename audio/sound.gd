@@ -175,8 +175,8 @@ func _load(name: String, count: int) -> void:
 		return
 	var list: Array[AudioStream] = []
 	for i: int in count:
-		var path: String = FOLDER + (name if count == 1 else "%s_%d" % [name, i])
-		list.append(load(path + (".wav" if ResourceLoader.exists(path + ".wav") else ".ogg")))
+		# Packed, not .ogg: those need ten times as long to start.
+		list.append(load(FOLDER + (name if count == 1 else "%s_%d" % [name, i]) + ".res"))
 	_streams[name] = list
 
 
@@ -284,7 +284,7 @@ func update(dt: float, run: RunSim, riding: bool, soft: bool) -> void:
 	_master = run.duel.variant
 	if resting or not awake:
 		return
-	_start_next()
+	start_next()
 	var rider: RiderSim = run.rider
 	var speed: float = clampf(rider.speed / 34.0, 0.0, 1.0) if riding else 0.0
 	var high: float = clampf((run.terrain.y_at(rider.x) - rider.y) / 14.0, 0.0, 1.0)
@@ -351,9 +351,9 @@ func _around(dt: float, run: RunSim, riding: bool, slope: float, night: float, q
 
 ## Every loop is started once and then only paused and continued. Looking for a
 ## place inside an .ogg file takes up to 18 ms, far too long during a ride.
-## One per frame, so the title screen does not notice.
-func _start_next() -> void:
-	if _to_start.is_empty():
+## One per frame, behind the loading screen or, in a browser, on the title.
+func start_next() -> void:
+	if _to_start.is_empty() or not awake:
 		return
 	var p: AudioStreamPlayer = _to_start.pop_back()
 	p.volume_db = -80.0

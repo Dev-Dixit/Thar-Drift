@@ -464,6 +464,6 @@ func _cover(dt: float, run: RunSim, alpha: float, camera: CameraRig, screen: Vec
 		var out: Vector2 = Vector2(_tunnel.x1, run.terrain.y_at(_tunnel.x1) - 2.4)
 		m.set_shader_parameter("strength", inside)
 		m.set_shader_parameter("aspect", camera.aspect)
-		m.set_shader_parameter("her", Vector2((x - camera.left()) / camera.width, (run.rider.y - 1.0 - camera.top()) / camera.height()))
-		m.set_shader_parameter("way_out", Vector2((out.x - camera.left()) / camera.width, (out.y - camera.top()) / camera.height()))
+		m.set_shader_parameter("her", camera.to_screen(Vector2(x, run.rider.y - 1.0), screen) / screen)
+		m.set_shader_parameter("way_out", camera.to_screen(out, screen) / screen)
 		m.set_shader_parameter("day", inside * smoothstep(110.0, 25.0, _tunnel.x1 - x))

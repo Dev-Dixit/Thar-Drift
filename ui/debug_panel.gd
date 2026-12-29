@@ -9,7 +9,7 @@ const WEATHERS: PackedStringArray = ["Live", "Clear", "Wind", "Storm", "Rain"]
 const REGIONS: PackedStringArray = ["Live", "Dunes", "Fort", "Gardens"]
 
 var _tuning: Tuning
-var _info: Label = Style.label("", 20)
+var _info: Label = Style.label("", 18)
 var _seed: LineEdit = LineEdit.new()
 var _wait: float = 0.0
 var _copied: Button
@@ -105,7 +105,7 @@ func tick(dt: float, script_ms: float, run: RunSim) -> void:
 	if _wait > 0.0:
 		return
 	_wait = 0.25
-	_info.text = "%d fps  %d draws  %.1f ms\n%d m  %.1f m/s  seed %d" % [
+	_info.text = "%d fps  %d draws  %.1f ms\n%d m  %.1f m/s  seed %d\n%s" % [
 		int(Performance.get_monitor(Performance.TIME_FPS)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		script_ms, int(run.rider.x), run.rider.speed, run.seed_value]
+		script_ms, int(run.rider.x), run.rider.speed, run.seed_value, Laps.words()]

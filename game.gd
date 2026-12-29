@@ -60,6 +60,9 @@ var _loading_time: float = 0.0
 var _load_step: int = 0
 var _after_fade: Callable = Callable()
 var _over_time: float = 0.0
+## Slow things in a ride take turns with this.
+var _ticks: int = 0
+var _unsaved: bool = false
 var _skip_fall: bool = false
 var _title_goal: float = 1.0
 var _corner_taps: int = 0
@@ -154,6 +157,7 @@ func _loading(dt: float) -> void:
 		_load_next()
 		return
 	view.update(dt, 1.0)
+	sound.start_next()
 	if _loading_time >= LOADING_TIME and ui.loading.has_arrived():
 		ui.loading.close()
 		mode = Mode.TITLE
@@ -215,6 +219,7 @@ func _new_run(at_title: bool, calm: bool = false) -> void:
 
 
 func _start_picture(at_title: bool) -> void:
+	Laps.forget()
 	if not at_title:
 		run.rider.place(3.0, 13.0)
 	_title_goal = 1.0 if at_title else 0.0
@@ -249,7 +254,15 @@ func _win_kite() -> void:
 	else:
 		profile.kites.append(String(entry["id"]))
 		ui.toast("You won his kite: %s" % entry["name"])
-	profile.save()
+	_unsaved = true
+
+
+## Writing the save takes up to a few frames on a phone, so what she wins or
+## learns in a ride is written when the ride stops: end, pause or leaving the app.
+func _keep() -> void:
+	if _unsaved:
+		_unsaved = false
+		profile.save()
 
 
 ## A new day brings a new track and three new tries.
@@ -307,7 +320,7 @@ func _arrive(place: int) -> void:
 		profile.kites.append("golden")
 		ui.toast("The golden kite is yours")
 	_new_place = place
-	profile.save()
+	_unsaved = true
 
 
 func _on_story_end() -> void:
@@ -329,6 +342,7 @@ func start_run(calm: bool = false) -> void:
 		return
 	run.set_calm(calm)
 	run.rider.push_off()
+	Laps.forget()
 	_title_goal = 0.0
 	mode = Mode.RUN
 	_let_go()
@@ -338,6 +352,7 @@ func start_run(calm: bool = false) -> void:
 
 
 func ride_again() -> void:
+	_keep()
 	var calm: bool = run.calm
 	_through_fade(func() -> void:
 		ui.results.close()
@@ -353,6 +368,7 @@ func ride_again() -> void:
 
 
 func go_home() -> void:
+	_keep()
 	_through_fade(func() -> void:
 		ui.results.close()
 		ui.pause.close()
@@ -377,6 +393,7 @@ func _through_fade(change: Callable) -> void:
 
 func _finish_run() -> void:
 	mode = Mode.RESULTS
+	_unsaved = false
 	ui.hud.close()
 	ui.hint("", Vector2.ZERO)
 	ui.clear_toasts()
@@ -410,12 +427,14 @@ func _finish_run() -> void:
 # ------------------------------------------------------------ the frame
 
 func _process(delta: float) -> void:
+	Laps.frame(mode == Mode.RUN)
 	var from: int = Time.get_ticks_usec()
 	tick(minf(delta, 0.1))
 	script_ms = float(Time.get_ticks_usec() - from) / 1000.0
 
 
 func tick(dt: float) -> void:
+	Laps.start()
 	if mode == Mode.LOADING:
 		_loading(dt)
 		ui.tick(dt)
@@ -437,15 +456,18 @@ func tick(dt: float) -> void:
 			pause_run()
 		var shown: float = _pace(dt)
 		_simulate(shown)
+		Laps.lap(Laps.Part.SIM)
 		view.held = _held
 		view.update(shown, clampf(_steps_owed / RunSim.DT, 0.0, 1.0))
 		_after_step(dt)
+		Laps.lap(Laps.Part.NUMBERS)
 		sound.who = riders[0]["id"] if is_daily else profile.rider
 		sound.react(run.events, run.rider.state == RiderSim.State.CRASH)
 		if view.has_thunder():
 			sound.play("thunder", -9.0, 0.1)
 		sound.music.slowed = _slow > 0.0 or _freeze > 0.0
 		sound.update(dt, run, mode == Mode.RUN, menu != "")
+		Laps.lap(Laps.Part.SOUND)
 		run.events.clear()
 	view.camera.title = move_toward(view.camera.title, _title_goal, dt / EASE_OUT_TIME)
 	if ui.title.is_open:
@@ -453,6 +475,7 @@ func tick(dt: float) -> void:
 	_corner_time = maxf(_corner_time - dt, 0.0)
 	ui.tick(dt)
 	ui.debug.tick(dt, script_ms, run)
+	Laps.lap(Laps.Part.SCREENS)
 	_tell_page(dt)
 
 
@@ -481,8 +504,8 @@ func _say(words: String, at: Vector2, color: Color = Style.CREAM, size: int = 40
 
 ## Where words about Mira go on the screen.
 func _beside(x: float, y: float) -> Vector2:
-	var unit: float = view.get_viewport_rect().size.x / view.camera.width
-	return Vector2(run.rider.x - view.camera.left() + x, run.rider.y - view.camera.top() + y) * unit
+	var screen: Vector2 = view.get_viewport_rect().size
+	return view.camera.to_screen(Vector2(run.rider.x, run.rider.y), screen) + Vector2(x, y) * (screen.x / view.camera.width)
 
 
 ## A phone held upright shows the "turn your phone" page instead of the game.
@@ -598,7 +621,8 @@ func _after_step(dt: float) -> void:
 			SimEvents.Type.RECOVER:
 				if not run.calm:
 					ui.toast("Second chance!")
-	if not run.calm:
+	_ticks += 1
+	if not run.calm and (run.over or _ticks % 6 == 0):
 		for i: int in goals.check(profile, run.stats):
 			sound.play("goal", -11.0)
 			ui.toast("Goal: " + String(goals.for_level(profile.level)[i]["text"]))
@@ -616,13 +640,13 @@ func _teach() -> void:
 	if not profile.knows_jump:
 		if run.stats.jumps > 0:
 			profile.knows_jump = true
-			profile.save()
+			_unsaved = true
 		elif rider.state == RiderSim.State.GROUND and rider.x > 18.0:
 			words = "Tap to jump"
 	elif not profile.knows_flip:
 		if run.stats.flips > 0:
 			profile.knows_flip = true
-			profile.save()
+			_unsaved = true
 		elif rider.state == RiderSim.State.AIR and run.terrain.y_at(rider.x) - rider.y > 1.2:
 			words = "Hold to flip"
 	elif not profile.knows_string and not run.calm:
@@ -641,7 +665,7 @@ func _string_hint() -> String:
 			continue
 		if e.used and e.x1 > run.rider.x - 20.0:
 			profile.knows_string = true
-			profile.save()
+			_unsaved = true
 			return ""
 		if not e.used:
 			return STRING_HINT
@@ -659,6 +683,7 @@ func pause_run() -> void:
 	if mode != Mode.RUN or run.over or _after_fade.is_valid():
 		return
 	mode = Mode.PAUSED
+	_keep()
 	ui.hint("", Vector2.ZERO)
 	ui.hud.close()
 	ui.pause.open()

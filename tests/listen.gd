@@ -29,7 +29,7 @@ func _run() -> void:
 	game.profile.knows_flip = true
 	bot = Bot.new(31, 0.8)
 	while not game.sound._to_start.is_empty():
-		game.sound._start_next()
+		game.sound.start_next()
 	match part:
 		"mix":
 			game.start_run()

@@ -118,11 +118,12 @@ func dent(x: float, hard: float) -> void:
 	_dents[_dent] = Vector4(x, clampf(hard * 0.014, 0.05, 0.22), clampf(0.5 + hard * 0.04, 0.6, 1.1), 0.0)
 
 
-func push_tracks(origin_x: float, unit: float) -> void:
+func push_tracks(origin: Vector2, tilt: float, unit: float) -> void:
 	_material.set_shader_parameter("tracks", _tracks)
 	_material.set_shader_parameter("dents", _dents)
 	_material.set_shader_parameter("unit", unit)
-	_material.set_shader_parameter("origin_x", origin_x)
+	_material.set_shader_parameter("origin", origin)
+	_material.set_shader_parameter("along", Vector2.from_angle(-tilt))
 
 
 func paint(color: Color, light: Color, deep: Color) -> void:

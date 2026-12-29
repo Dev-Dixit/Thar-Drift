@@ -33,7 +33,7 @@ func _initialize() -> void:
 			run.events.clear()
 			steps += 1
 			if steps % 2 == 0:
-				camera.follow_chase(1.0 / 60.0, run.chaser.state == ChaserSim.State.CHASE)
+				camera.follow(1.0 / 60.0, run)
 				camera.update(1.0 / 60.0, run.terrain, run.rider.x, run.rider.y, run.rider.vx)
 				shortest_view = minf(shortest_view, _watch(run, camera, first_seen))
 			if s < 50 and steps % 30 == 0:
@@ -87,13 +87,14 @@ func _note(run: RunSim, camera: CameraRig, seen: Dictionary) -> void:
 func _watch(run: RunSim, camera: CameraRig, first_seen: Dictionary) -> float:
 	var shortest: float = 99.0
 	for e: Element in run.terrain.elements:
-		if e.x0 > camera.right():
+		if e.x0 > camera.right() + 3.0:
 			break
 		if not e.is_hazard():
 			continue
 		var y: float = run.terrain.y_at(e.x0)
 		if not first_seen.has(e.id):
-			if y < camera.bottom() and y > camera.top():
+			# The picture leans, so its corners count and not a box around it.
+			if camera.sees(Vector2(e.x0, y)):
 				first_seen[e.id] = run.time
 			elif run.rider.x > e.x0:
 				first_seen[e.id] = -1.0

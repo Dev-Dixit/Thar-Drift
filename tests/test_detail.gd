@@ -88,7 +88,7 @@ func _height() -> void:
 			run.events.clear()
 			if steps % 2 == 1:
 				continue
-			camera.follow_chase(1.0 / 60.0, run.chaser.is_active())
+			camera.follow(1.0 / 60.0, run)
 			var before: float = camera.width
 			camera.update(1.0 / 60.0, run.terrain, run.rider.x, run.rider.y, run.rider.vx)
 			if run.rider.x > 5.0:

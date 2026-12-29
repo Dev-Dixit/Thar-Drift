@@ -4,6 +4,8 @@ extends Node2D
 ## points, so the kite lags, tugs and flutters by itself.
 
 const POINTS: int = 16
+## From the middle of the cloth to its furthest corner.
+const REACH: float = 0.92
 const RIBBON_COLORS: PackedColorArray = [
 	Color("#F4A02C"), Color("#D8433F"), Color("#2BA09A"), Color("#FCEBCB"),
 	Color("#E46F86"), Color("#5B6BC0"), Color("#FFC94F"), Color("#8E3B78"),
@@ -201,6 +203,16 @@ func snap(rider_at: Vector2) -> void:
 	_grow.fill(0.0)
 
 
+## Keeps the cloth inside a picture that may lean.
+func stay_in(camera: CameraRig) -> void:
+	if camera.title >= 0.5:
+		ceiling = -100000.0
+		edge = -100000.0
+		return
+	ceiling = camera.top_at(kite_at.x) + REACH + 0.38
+	edge = camera.left_at(kite_at.y) + REACH + 0.25
+
+
 func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int, charge: float, wind: float) -> void:
 	_clock += dt
 	var goal: Vector2 = at + Vector2(-3.0 - rider.speed * 0.02, -4.2 - 0.16 * float(mini(ribbons, 8)))
@@ -223,6 +235,13 @@ func update(dt: float, rider: RiderSim, hand: Vector2, at: Vector2, ribbons: int
 	var h: float = minf(dt, 0.04)
 	_velocity += ((goal - kite_at) * stiff + (carry - _velocity) * 6.5) * h
 	kite_at += _velocity * h
+	# A gust or a sudden stop may throw it, but never out of the picture.
+	if kite_at.y < ceiling - 0.2:
+		kite_at.y = ceiling - 0.2
+		_velocity.y = maxf(_velocity.y, 0.0)
+	if kite_at.x < edge - 0.1:
+		kite_at.x = edge - 0.1
+		_velocity.x = maxf(_velocity.x, 0.0)
 	if kite_at.distance_squared_to(at) > 400.0:
 		snap(at)
 	_left_over = minf(_left_over + dt, 0.05)

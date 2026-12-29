@@ -14,6 +14,9 @@ var terrain: Terrain
 var reach: float = 1.0
 var dark: float = 0.4
 var tone: Color = Color("#2A1636")
+## What the picture shows of the sand, in metres.
+var left: float = -1.0e9
+var right: float = 1.0e9
 var _count: int = 0
 var _look: ShaderMaterial = ShaderMaterial.new()
 
@@ -89,6 +92,8 @@ func pool(x: float, wide: float, color: Color) -> void:
 
 
 func _lay(x: float, long: float, deep: float, look: Look, color: Color) -> void:
+	if minf(x, x + long) > right or maxf(x, x + long) < left:
+		return
 	if _count >= MOST or color.a < 0.012 or terrain.ravine_at(x) != null or terrain.ravine_at(x + long) != null:
 		return
 	if maxf(x, x - long) + 2.0 > float(terrain.generated_to):

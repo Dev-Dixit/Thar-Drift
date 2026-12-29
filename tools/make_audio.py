@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Makes every sound of the game. Sand, cloth, rope and voices come from single
 grains and breaths in tools/grains.py. Reverb is baked in. Usage: python3 tools/make_audio.py   (needs numpy, ffmpeg)
-Loops become .ogg with a seamless crossfade, short sounds become .wav."""
+Loops become .ogg with a seamless crossfade, short sounds go to build/sounds and
+are packed by tools/pack_sounds.gd, because an .ogg file is slow to start."""
 import os, subprocess, tempfile, wave
 import numpy as np
 import grains as g
 
 RATE = 44100
+STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sounds")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio", "files")
 rng = np.random.default_rng(7)
 # D major pentatonic: D E F# A B, warm and without tension.
@@ -99,15 +101,18 @@ def loop(x, fade):
     return y
 
 
+# Everything else is short and gets packed.
+LOOPS = ("wind", "storm", "sand_low", "sand_mid", "sand_fine", "sand_slow", "sand_carve", "rope", "stone", "water",
+         "rain", "gallop", "crickets", "murmur", "crest", "drone_day", "drone_night")
+
+
 def write(name, x, ogg=False, quality=4, mono=False, rate=RATE):
     x = np.atleast_2d(x)
     if mono:
         x = x.mean(0, keepdims=True)
-    # Long sounds are kept small, short ones start without any decoding.
-    if not ogg and x.shape[1] / RATE * rate * x.shape[0] * 2 > 60000:
-        ogg, quality = True, 5
+    ogg = name in LOOPS
     pcm = (np.clip(x.T, -1, 1) * 32767 + rng.random(x.T.shape) - 0.5).astype("<i2")
-    path = os.path.join(OUT, name + (".ogg" if ogg else ".wav"))
+    path = os.path.join(OUT, name + ".ogg") if ogg else os.path.join(STAGE, name + ".wav")
     raw = tempfile.mktemp(suffix=".wav")
     with wave.open(raw, "wb") as w:
         w.setnchannels(x.shape[0]); w.setsampwidth(2); w.setframerate(RATE)
@@ -525,19 +530,21 @@ def big_moments():
         write("reed_%d" % i, level(wet(reed(note(i + 5), 0.62), 0.22, SMALL, 0.25), -5), ogg=True, quality=2, mono=True)
 
 
-os.makedirs(OUT, exist_ok=True)
-for f in os.listdir(OUT):
-    if f.endswith((".ogg", ".wav")):
-        os.remove(os.path.join(OUT, f))
+for folder in (OUT, STAGE):
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):
+        if f.endswith((".ogg", ".wav", ".res")):
+            os.remove(os.path.join(folder, f))
 music()
 loops()
 effects()
 adventure()
 touch()
 big_moments()
+subprocess.run(["godot", "--headless", "--path", os.path.join(OUT, "..", ".."), "--script", "res://tools/pack_sounds.gd"], check=True)
 # A leftover import file would make Godot believe that the old sound still exists.
 for f in os.listdir(OUT):
     if f.endswith(".import") and not os.path.exists(os.path.join(OUT, f[:-7])):
         os.remove(os.path.join(OUT, f))
-total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".wav")))
-print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".wav"))]), total / 1048576))
+total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith((".ogg", ".res")))
+print("%d files, %.1f MB" % (len([f for f in os.listdir(OUT) if f.endswith((".ogg", ".res"))]), total / 1048576))

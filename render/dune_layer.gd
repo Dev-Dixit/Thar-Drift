@@ -6,6 +6,9 @@ extends Node2D
 ## Enough for the widest view of a storm on a very wide screen.
 const COLUMNS: int = 290
 const SPACING: float = 0.28
+## The nearest layer goes down to the edge of the picture, the others end where
+## the next one certainly covers them. Painting them five times over each other
+## was a third of the work of the graphics chip.
 const DEPTH: float = 16.0
 const CREST: float = 0.66
 const POOL: int = 4
@@ -44,7 +47,7 @@ func _init(config: Dictionary) -> void:
 		_strip_mesh = _make_strip()
 		_fill_library()
 	_material.shader = load("res://render/shaders/dunes.gdshader")
-	for pair: Array in [["spacing", SPACING], ["size", _size], ["wave", _wave], ["phase", _phase], ["depth", DEPTH]]:
+	for pair: Array in [["spacing", SPACING], ["size", _size], ["wave", _wave], ["phase", _phase], ["depth", minf(DEPTH, config.get("depth", DEPTH))]]:
 		_material.set_shader_parameter(pair[0], pair[1])
 	_prop_material.shader = load("res://render/shaders/soft.gdshader")
 	_prop_material.set_shader_parameter("flat_tint", 1.0)

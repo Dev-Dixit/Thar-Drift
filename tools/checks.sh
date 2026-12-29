@@ -16,6 +16,11 @@ if want shapes; then
 fi
 want moments && sim moments 100 -s tests/test_moments.gd
 want performance && sim memory 200 -s tests/test_performance.gd -- --part=memory
+if want camera; then
+  sim camera_a 100 -s tests/test_camera.gd -- --aspect=2.2222
+  sim camera_b 100 -s tests/test_camera.gd -- --aspect=2.3333
+  sim camera_c 100 -s tests/test_camera.gd -- --aspect=1.3333
+fi
 want detail && sim detail 100 -s tests/test_detail.gd
 want unit && sim audio 100 -s tests/test_audio.gd
 if want terrain; then
@@ -50,6 +55,7 @@ show terrain terrain_a terrain_b
 show moments moments
 show again again
 show detail detail
+show camera camera_a camera_b camera_c
 show bot bot
 show shapes shapes_a shapes_b
 show avoidable avoidable_a avoidable_b

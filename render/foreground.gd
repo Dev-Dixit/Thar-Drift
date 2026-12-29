@@ -71,5 +71,6 @@ func update(camera: CameraRig, screen: Vector2, seed_value: int, near: Color) ->
 		var tall: float = screen.y * TALL * (0.75 + 0.25 * float(posmod(roll >> 16, 100)) / 100.0)
 		_nodes[i].position = Vector2(screen.x * 0.5 + (x - shift) * unit, screen.y + tall * 0.12)
 		_nodes[i].scale = Vector2(tall, tall)
+		_nodes[i].rotation = -camera.tilt
 		_nodes[i].modulate = near.darkened(0.62)
 	modulate.a = 1.0 - camera.title

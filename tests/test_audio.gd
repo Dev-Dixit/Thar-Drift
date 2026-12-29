@@ -52,8 +52,12 @@ func _run() -> void:
 		expect(sound._streams.has(Sound.CUES[what][0]) or sound._streams.has("mira_" + str(Sound.CUES[what][0]).substr(1)), "no sound for %s in a fall" % what)
 	var bytes: int = 0
 	for file: String in DirAccess.get_files_at(FOLDER):
-		if file.ends_with(".ogg") or file.ends_with(".wav"):
+		if file.ends_with(".ogg") or file.ends_with(".wav") or file.ends_with(".res"):
 			bytes += FileAccess.open(FOLDER + file, FileAccess.READ).get_length()
+	# Unpacking an .ogg file while she lands made frames late on the phone.
+	for list: Array in sound._streams.values() + sound.music._streams.values():
+		for stream: AudioStream in list:
+			expect(stream is AudioStreamWAV, "%s is slow to start" % stream.resource_path.get_file())
 	expect(bytes > 0 and bytes < 12 * 1048576, "audio is %d bytes" % bytes)
 	expect(AudioServer.bus_count == 1 and AudioServer.get_bus_effect_count(0) == 0, "bus effects are in use")
 	# A ride: loops, effects and more music layers.
