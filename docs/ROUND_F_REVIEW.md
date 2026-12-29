@@ -33,24 +33,26 @@ Three rides of 25 seconds (seeds 21, 5, 77), 4,500 frames, the lowest of three r
 
 | | 1.2.0 | 1.3.0 | 1.3.1 |
 |---|---|---|---|
-| Script, average | 0.70 | 1.20 | 1.14 |
-| Script, 99% | 1.21 | 2.42 | 1.62 |
-| Script, worst | 3.64 | 5.38 | 2.47 |
-| Frames over 3 ms | 1 | 14 | 0 |
-| Frames over 2 ms | 3 | 95 | 4 |
+| Script, average | 0.74 | 1.25 | 1.19 |
+| Script, 99% | 1.22 | 2.55 | 1.67 |
+| Script, worst | 2.54 | 4.51 | 2.42 |
+| Frames over 3 ms | 0 | 23 | 0 |
+| Frames over 2 ms | 4 | 112 | 4 |
 | Draws, average / most | 48 / 62 | 42 / 66 | 42 / 66 |
-| Triangles | 19,300 | 27,300 | 37,200 |
-| One picture at 1600 x 720, software drawing | 107 | 150 | 119 |
+| Triangles | 19,300 | 27,300 | 44,600 |
+| One picture at 1600 x 720, software drawing | 109 | 148 | 120 |
 
 Causes, biggest first:
-1. **Pixels.** Sunbeams over the full screen, a heavier sand shader and hidden dune layers. Fixed: beams and dust per grid corner, lighter sand, layers end where they are covered.
-2. **Starting sounds.** The sound was the slowest part in 34 of the slow frames in 1.3.0, 6 in 1.2.0, 3 now.
+1. **Pixels.** Sunbeams over the full screen, a heavier sand shader and hidden dune layers. Fixed: beams and dust are worked out at the corners of a mesh, lighter sand, layers end where they are covered.
+2. **Starting sounds.** The sound was the slowest part in 45 of the slow frames of one run in 1.3.0, in none in 1.2.0, in 3 now.
 3. **Shadows, new in 1.3.0:** 0.19 ms, now 0.13. Only what is in the picture casts one.
 4. **Goals in every frame and saving during a ride.** Moved, see decision 80.
 
-What cannot be known here: how the phone's own graphics chip takes it. The tuning panel shows late frames, the longest frame and its slowest system.
+The first cheap beams, on a square grid, were blotchy just below the sun. They are a fan around the sun now: every beam runs along a line of the mesh, and the picture differs from 1.3.0 by at most 2 of 255 steps.
+
+The average is still above 1.2.0, because riders with faces, shadows and animals are drawn that 1.2.0 did not have. What cannot be known here: how the phone's own graphics chip takes it. The tuning panel shows late frames, the longest frame and its slowest system.
 
 ## F5 and F6
 
 - **F5.** Round 1 mixed the walls with the haze: they turned grey by day. Round 2 used a pale blue, but the strong part behind her was missing, metres were taken for screen points. Round 3: windows and bunting behind her go quiet at dawn, day, dusk and night, and the town stays blue.
-- **F6.** A rival kite behind a label: 9,396 of 31,381 drawn frames in 1.3.0, 0 of 38,480 now.
+- **F6.** A rival kite behind a label: 9,396 of 31,381 drawn frames in 1.3.0, 0 of 36,121 now.

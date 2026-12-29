@@ -27,10 +27,39 @@ func _init(quad: ArrayMesh) -> void:
 	for node: MeshInstance2D in [back, front]:
 		node.mesh = quad
 		node.material = _material("veil")
+	back.mesh = _fan(256, 34)
+	(back.material as ShaderMaterial).set_shader_parameter("fan", 1.0)
 	var drops: ArrayMesh = _streak_mesh()
 	for node: MeshInstance2D in [sand, rain, rush]:
 		node.mesh = drops
 		node.material = _material("streaks")
+
+
+## A round sheet, close lines near the middle. The shader puts it on the sun.
+static func _fan(spokes: int, rings: int) -> ArrayMesh:
+	var v: PackedVector2Array = PackedVector2Array()
+	var uv: PackedVector2Array = PackedVector2Array()
+	var index: PackedInt32Array = PackedInt32Array()
+	for ring: int in rings + 1:
+		var part: float = float(ring) / float(rings)
+		# Far enough for every corner, also when the camera leans.
+		var r: float = maxf(3.0 * pow(part, 1.6), 0.0005)
+		for k: int in spokes + 1:
+			# Counted as filling the picture, so it is never left out.
+			v.append(Vector2(float(k) / float(spokes), part))
+			uv.append(Vector2.from_angle(TAU * float(k) / float(spokes)) * r)
+			if ring > 0 and k > 0:
+				var b: int = v.size() - 1
+				var up: int = b - spokes - 1
+				index.append_array(PackedInt32Array([up - 1, up, b, up - 1, b, b - 1]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 static func _material(file: String) -> ShaderMaterial:
