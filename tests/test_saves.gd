@@ -46,7 +46,16 @@ func _write() -> void:
 	game.run.stats.ravines = 1
 	game.run.stats.flips = 9
 	game.run.second_chances = 0
+	# She wins a kite and falls. The app is put away before the results come,
+	# and a phone may close it then without another word.
+	var prize: String = String(game.view.prize["id"])
+	game._win_kite()
 	game.run.rider.crash(RiderSim.Fall.ROCK)
+	await until(func() -> bool: return game.run.over, 3.0)
+	expect(game.mode == Game.Mode.RUN, "the results came too early to test the fall")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	expect(Profile.load_from(PATH).kites.has(prize), "a kite won just before a fall is lost when the app is closed")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	await until(func() -> bool: return game.mode == Game.Mode.RESULTS, 5.0)
 	var file: FileAccess = FileAccess.open(PATH + ".expected", FileAccess.WRITE)
 	file.store_string(JSON.stringify(p.to_dict()))

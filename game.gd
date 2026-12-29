@@ -914,6 +914,9 @@ func _notification(what: int) -> void:
 			if sound != null:
 				sound.rest(false)
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			# Also while she lies in the sand, when there is nothing left to pause:
+			# a phone may close an app that is out of sight without a word.
+			_keep()
 			if auto_pause:
 				if sound != null:
 					sound.rest(true)

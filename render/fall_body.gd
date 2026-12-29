@@ -17,6 +17,9 @@ const JOINTS: int = 13
 const BODY: int = 11
 const STEP: float = 1.0 / 120.0
 const GRAVITY: float = 29.0
+## No part of her is ever faster than this, in metres a second. A hard fall
+## with a spin needs about 30.
+const FASTEST: float = 36.0
 ## Thickness of the body at each joint, in figure units.
 const RADIUS: PackedFloat32Array = [0.16, 0.12, 0.225, 0.085, 0.085, 0.088, 0.088, 0.055, 0.055, 0.045, 0.045, 0.06, 0.06]
 ## What still touches the sand while her head is stuck in it.
@@ -289,6 +292,9 @@ func begin(view: RiderView, rider: RiderSim, at: Vector2) -> void:
 	_hard = clampf(rider.vx / 0.62, 6.0, 30.0)
 	for k: int in JOINTS:
 		p[k] = view.joints[k]
+	if reason != RiderSim.Fall.RAVINE:
+		_out_of_the_sand(0, BODY)
+		_out_of_the_sand(BODY, JOINTS)
 	match reason:
 		RiderSim.Fall.LANDING:
 			_throw(Vector2(_hard * 0.62, -2.0), [7.0, 9.5, 5.5][variant])
@@ -329,6 +335,17 @@ func end() -> void:
 	if view != null:
 		view.puppet.set_cover(0.0)
 	forget()
+
+
+## She may come down head first, and is then drawn with her head deep in the
+## sand. Pushed out joint by joint she would shoot up like a cork, so she is
+## lifted out in one piece before she gets her speed.
+func _out_of_the_sand(from: int, to: int) -> void:
+	var deep: float = 0.0
+	for k: int in range(from, to):
+		deep = maxf(deep, p[k].y + RADIUS[k] * _z - terrain.y_at(p[k].x))
+	for k: int in range(from, to):
+		p[k].y -= deep
 
 
 ## Gives the whole body this speed and spin (radians a second, forward).
@@ -373,7 +390,7 @@ func _move() -> void:
 	var fall: Vector2 = Vector2(0, GRAVITY * STEP * STEP)
 	for k: int in JOINTS:
 		var now: Vector2 = p[k]
-		p[k] = now + (now - _old[k]) * 0.9985 + fall
+		p[k] = now + ((now - _old[k]) * 0.9985 + fall).limit_length(FASTEST * STEP)
 		_old[k] = now
 
 

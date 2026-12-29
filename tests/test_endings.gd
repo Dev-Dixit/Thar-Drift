@@ -3,6 +3,8 @@ extends SceneTree
 ## behind the results. Compares the last pose of all 15 falls joint by joint.
 
 const FAR: float = 0.24
+## The furthest she may fly up from where she fell, in metres.
+const HIGHEST: float = 6.0
 var _failed: PackedStringArray = PackedStringArray()
 
 
@@ -67,15 +69,39 @@ func _init() -> void:
 		_failed.append("%d pairs end alike, the worst are %s (%.2f m)" % [alike, pair, closest])
 	if sitting.size() > 3:
 		_failed.append("%d falls end sitting" % sitting.size())
+	var thrown: float = _thrown(land, tuning)
+	if thrown > HIGHEST:
+		_failed.append("a head first landing throws her %.1f m up" % thrown)
 	var twice: int = _twice(land, tuning)
 	if twice > 0:
 		_failed.append("the same ending came twice in a row %d times" % twice)
-	var words: String = "%d last poses, the two most alike are %s (%.2f m apart, %.2f needed), %d sit (3 allowed), the stillest moves %.2f m in 3 s, same ending twice in a row: %d of 160" % [names.size(), pair, closest, FAR, sitting.size(), stillest, twice]
+	var words: String = "%d last poses, the two most alike are %s (%.2f m apart, %.2f needed), %d sit (3 allowed), the stillest moves %.2f m in 3 s, same ending twice in a row: %d of 160, head first she flies %.1f m up at most (%.0f allowed)" % [names.size(), pair, closest, FAR, sitting.size(), stillest, twice, thrown, HIGHEST]
 	if _failed.is_empty():
 		print("PASS endings | " + words)
 	else:
 		print("FAIL endings | %s; %s" % ["; ".join(_failed), words])
 	quit(0 if _failed.is_empty() else 1)
+
+
+## She comes down in every position, also on her head. How far up she flies
+## after that. Pushed out of the sand joint by joint it was over 100 metres.
+func _thrown(land: Terrain, tuning: Tuning) -> float:
+	var worst: float = 0.0
+	for reason: int in range(1, RiderSim.Fall.size()):
+		if reason == RiderSim.Fall.RAVINE:
+			continue
+		for v: int in int(FallBody.VARIANTS.get(reason, 1)):
+			for turn: int in 8:
+				var view: RiderView = _rider(land)
+				view.fall.forced = v
+				var rider: RiderSim = _fall(view, land, tuning, reason, 90.0 + 4.0 * float(turn), TAU * float(turn) / 8.0)
+				var from: float = rider.y
+				for i: int in 300:
+					_step(view, rider, reason, i)
+					worst = maxf(worst, from - view.fall.p[FallBody.Joint.HIP].y)
+				view.fall.free()
+				view.free()
+	return worst
 
 
 ## Many falls with the same body, as in the game: runs of one reason and mixes.
@@ -115,7 +141,7 @@ func _rider(land: Terrain) -> RiderView:
 	return view
 
 
-func _fall(view: RiderView, land: Terrain, tuning: Tuning, reason: int, place: float) -> RiderSim:
+func _fall(view: RiderView, land: Terrain, tuning: Tuning, reason: int, place: float, angle: float = 0.0) -> RiderSim:
 	var events: SimEvents = SimEvents.new()
 	var stats: RunStats = RunStats.new()
 	var rider: RiderSim = RiderSim.new(tuning, land, events, Tricks.new(tuning, events, stats), stats)
@@ -123,9 +149,10 @@ func _fall(view: RiderView, land: Terrain, tuning: Tuning, reason: int, place: f
 	rider.vx = 20.0
 	rider.speed = 20.0
 	rider.y = land.y_at(place) - (1.5 if reason == RiderSim.Fall.BEAM else 0.0)
-	rider.state = RiderSim.State.GROUND
+	# Only in the air can she be the wrong way up.
+	rider.state = RiderSim.State.GROUND if angle == 0.0 else RiderSim.State.AIR
 	for i: int in 10:
-		view.update(1.0 / 60.0, rider, Vector2(rider.x, rider.y), 0.0, false)
+		view.update(1.0 / 60.0, rider, Vector2(rider.x, rider.y), angle, false)
 	rider.crash(reason as RiderSim.Fall)
 	return rider
 
