@@ -53,10 +53,14 @@ The detail round is complete: version 1.3.0, all checks pass, both builds are in
 
 Version 1.3.1. The review with numbers is in `docs/ROUND_F_REVIEW.md`. On the phone: five taps in the top left corner open the tuning panel, its first lines show late frames, the longest frame and its slowest system.
 
-## Round G (after the test of 1.3.1 on a phone)
+## Round G, version 1.3.2 (after the test of 1.3.1 on a phone)
 
-- [x] **G1** A head first landing no longer throws her out of the picture. In 240 falls: out of the picture 38 times before, 0 after.
+The review with numbers is in `docs/ROUND_G_REVIEW.md`.
+
+- [x] **G1** A head first landing no longer throws her out of the picture
 - [x] **G2** A kite won just before a fall is saved when the app is closed during the fall
-- [ ] **G3** The new check in `tests/test_endings.gd` (`_thrown`) has not been shown to fail on 1.3.1. Its first form passed there, so the way she is set up was changed, and that has not been run yet.
-- [ ] **G4** `bash tools/verify.sh` has not been run after G1 and G2, and no new builds were made. `release/` is still 1.3.1 without these fixes.
-- [ ] **F4** Late frames on the phone, normal ride: 58 of 4,350, 5 of 4,371, 51 of 3,241 and 72 of 4,314, the longest 34 ms. Storm 37 of 2,704, rain 40 of 2,710. 1.3.0 had about 2% and up to 66 ms, 1.2.0 had 1 of 3,216. The tuning panel names "drawing" for the longest frame, not a script.
+- [x] **G3** The new checks fail on 1.3.1 and pass now; `falls` watches 225 real falls
+- [x] **G4** All 15 falls looked at before and after: she comes up out of the sand smoothly
+- [ ] **G5** Late frames on the phone, normal ride 0.1 to 1.7% in 1.3.1. Causes found and removed here: letters painted in the middle of a ride (up to 5.5 MB sent in one frame) and far dunes painted behind each other. The picture costs a third less than in 1.3.1 and less than in 1.2.0. **Open until it is measured on the phone.**
+- [x] **G6** The tuning panel splits a frame into scripts, engine and waiting, names the cause of late frames and has a switch for sunbeams, dust, shadows, far dunes and foreground
+- [x] **G7** APK and web build 1.3.2, version code 6
