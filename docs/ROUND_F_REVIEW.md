@@ -56,3 +56,15 @@ The average is still above 1.2.0, because riders with faces, shadows and animals
 
 - **F5.** Round 1 mixed the walls with the haze: they turned grey by day. Round 2 used a pale blue, but the strong part behind her was missing, metres were taken for screen points. Round 3: windows and bunting behind her go quiet at dawn, day, dusk and night, and the town stays blue.
 - **F6.** A rival kite behind a label: 9,396 of 31,381 drawn frames in 1.3.0, 0 of 36,121 now.
+
+## F7 Sliding sound
+
+The running game recorded with `tools/listen.sh`, 60 seconds at one speed.
+
+| | Grains, 1.3.0 | Recordings, first try | Now |
+|---|---|---|---|
+| Likeness to itself at 7 / 17 / 28 m/s (0.25 allowed) | 0.08 / 0.06 / 0.04 | 0.09 / 0.04 / 0.05 | 0.10 / 0.06 / 0.05 |
+| Loudness | -28 / -26 / -23 dB | -28 / -27 / -23 dB | -28 / -27 / -23 dB |
+| Small steps at 7 m/s | 0.56 | 0.27, too even | 0.53 |
+
+Nobody has listened to it yet.

@@ -49,6 +49,6 @@ The detail round is complete: version 1.3.0, all checks pass, both builds are in
 - [ ] **F4** Smooth riding: measured and fixed here, **open until it is tested on the phone**
 - [x] **F5** She and her kite stand out from the walls of the Blue Town
 - [x] **F6** No rival kite behind a label
-- [x] **F7** Sand recordings tried again, still not reachable: the grains stay (`docs/AUDIO_SOURCES.md`)
+- [x] **F7** Sliding on five real CC0 sand recordings (`docs/AUDIO_SOURCES.md`)
 
 Version 1.3.1. The review with numbers is in `docs/ROUND_F_REVIEW.md`. On the phone: five taps in the top left corner open the tuning panel, its first lines show late frames, the longest frame and its slowest system.

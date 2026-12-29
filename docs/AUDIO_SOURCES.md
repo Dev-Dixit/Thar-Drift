@@ -1,25 +1,23 @@
 # Where the sounds come from
 
-**There are no outside recordings in this game.** Every file in `audio/files` is made by `tools/make_audio.py` and `tools/grains.py` in this repository and belongs to the project. No licence of anybody else applies.
+Sliding on sand uses five real recordings since version 1.3.1. Every other sound is made by `tools/make_audio.py` and `tools/grains.py` in this repository and belongs to the project.
 
-## Why no CC0 recordings
-The plan was to use real CC0 recordings of sand. On 28 December 2026 this was tried from the build machine:
+## Recordings
+All five are from freesound.org under **CC0 1.0** (public domain, no credit needed, given here gladly). The licence was read on the page of each sound on 29 December 2026. The files in `audio/sources` are the previews of the site (Ogg), they are not part of the builds.
 
-| Source | Result |
-|---|---|
-| Wikimedia Commons | The network of the build machine does not allow this address |
-| Wikipedia (to look up free audio files) | Refused twice with "too many requests" (429) |
-| Two CC0 collections on GitHub (a mirror of OpenGameArt sounds, a free effects library) | Permission to attach them was declined |
+| File | Sound and maker | Used in |
+|---|---|---|
+| `scrape_565796` | [scraping-sandy](https://freesound.org/s/565796/) by Ntar10 | `sand_mid`, `sand_carve` |
+| `pour_627070` | [SAND POUR](https://freesound.org/s/627070/) by nicoproson | `sand_mid`, `sand_fine` |
+| `friction_576088` | [S_L_1_Friction_Sand_01](https://freesound.org/s/576088/) by Tim_Verberne | `sand_fine` |
+| `shovel_467301` | [Sand slidding out of shovel slowly](https://freesound.org/s/467301/) by XfiXy8 | `sand_fine` |
+| `movement_683792` | [Movement on Sand](https://freesound.org/s/683792/) by Elements-Library | `sand_slow` |
 
-On 29 December 2026 it was tried again, for version 1.3.1:
+Three more CC0 recordings were looked at and left out: a hum, a fixed tone, and a hand on concrete.
 
-| Source | Result |
-|---|---|
-| Wikimedia Commons, Freesound | The network of the build machine does not allow these addresses |
-| Wikipedia, eight slow questions | All but one refused ("too many requests"); that one found a single gravel footstep, half a second long and not CC0 (CC BY 4.0) |
-| Six sound packages on npm, five of them with CC0 sounds | Footsteps on snow, grass, wood, carpet and concrete, sliding cards and cloth. No sand, and nothing longer than a step |
+`tools/recordings.py` cuts them into random pieces of 0.3 to 1.6 seconds that overlap softly, so no loop can be noticed. Each layer keeps the colour, loudness and rhythm it had, and the single grains stay below for body. `sand_low`, the rumble of the board, is grains only.
 
-So the grains stay, and the second way of `DETAIL_SPEC.md` was taken: thousands of single random grains in layers.
+Judged by spectrum, loudness and the repeat test, **never by ear**. 1.3.0 had no recordings, because the download sites were closed to the build machine.
 
 ## How sand is made
 1. A grain is one tiny knock: its own size (pitch), force, moment, place between left and right, and a ring of one or two swings. Small grains are many and soft, big ones few and loud.

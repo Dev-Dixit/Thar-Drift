@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Makes every sound of the game. Sand, cloth, rope and voices come from single
+"""Makes every sound of the game. Sliding sand is recorded (tools/recordings.py), cloth, rope and voices come from single
 grains and breaths in tools/grains.py. Reverb is baked in. Usage: python3 tools/make_audio.py   (needs numpy, ffmpeg)
 Loops become .ogg with a seamless crossfade, short sounds go to build/sounds and
 are packed by tools/pack_sounds.gd, because an .ogg file is slow to start."""
 import os, subprocess, tempfile, wave
 import numpy as np
 import grains as g
+import recordings
 
 RATE = 44100
 STAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "sounds")
@@ -269,7 +270,7 @@ def loops():
     for name, make, seconds, db, quality in (("sand_low", g.rumble, 13.0, -21, 1), ("sand_mid", g.scrape, 17.0, -22, 3), ("sand_fine", g.fine, 19.0, -24, 4),
                                              ("sand_slow", g.crunch, 16.0, -23, 3), ("sand_carve", g.carve, 11.0, -22, 3),
                                              ("rope", g.rope, 9.0, -23, 3), ("stone", g.stone, 11.0, -22, 3), ("water", g.water, 9.0, -23, 3)):
-        write(name, loudness(make(seconds), db), ogg=True, quality=quality)
+        write(name, loudness(recordings.mix(name, make(seconds)), db), ogg=True, quality=quality)
     write("crickets", loudness(g.crickets(21.0), -27), ogg=True, quality=2)
     write("murmur", loudness(g.murmur(23.0), -24), ogg=True, quality=1)
     crest = steady(12.0, (420, 760, 0.5), (780, 1150, 0.30), (150, 380, 0.5))
