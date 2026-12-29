@@ -12,8 +12,8 @@ Pictures are strips of 8 frames of the same ride in 1.3.0 and 1.3.1 (`tests/came
 
 | | 1.3.0 | 1.3.1 | Limit |
 |---|---|---|---|
-| Whole kite in the picture, 20:9 | 87.49% | 100% | 99% |
-| 21:9 | 89.87% | 100% | 99% |
+| Whole kite in the picture, 20:9 | 89.87% | 100% | 99% |
+| 21:9 | 87.49% | 100% | 99% |
 | 4:3 | 99.92% | 100% | 99% |
 | Tilt, most | 0 | 4.7 degrees | 5 |
 | Tilt, fastest | 0 | 15.5 degrees a second | 16 |
