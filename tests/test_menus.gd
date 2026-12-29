@@ -147,9 +147,31 @@ func _debug() -> void:
 			await _touch(b, "debug " + b.text)
 			await wait(0.55)
 	_words_fit()
+	await _layer_switches()
 	await _list_sliders()
 	await _touch(close, "debug close")
 	expect(not game.ui.debug.visible, "the debug panel does not close")
+
+
+## Every switch takes its layer out of the picture and brings it back.
+func _layer_switches() -> void:
+	expect(DebugPanel.LAYERS.size() == WorldView.Extra.size(), "a layer has no switch")
+	# Each was tapped once above, so all are off now.
+	for on: bool in [false, true]:
+		var i: int = 0
+		for b: Button in TouchCheck.buttons_in(game.ui.debug):
+			if not b.toggle_mode:
+				continue
+			if on:
+				await _touch(b, "debug " + b.text)
+				await wait(0.2)
+			var which: WorldView.Extra = i as WorldView.Extra
+			expect(game.view.shows(which) == on and b.text.ends_with("on" if on else "off"), "the switch %s does not work" % b.text)
+			i += 1
+		await wait(0.2)
+		var view: WorldView = game.view
+		expect(view._shadows.visible == on and view._layers[0].visible == on and view._dust.visible == on and view._foreground.visible == on, "a layer stays when it is switched off, or away when on")
+		expect(on or view._weather.beams == 0.0, "sunbeams stay")
 
 
 ## Every state of a panel button leaves room for its words.

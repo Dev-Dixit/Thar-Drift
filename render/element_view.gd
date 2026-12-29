@@ -44,7 +44,14 @@ func _init() -> void:
 		_free.append(pool)
 
 
+## Walls are rare, and what nobody sees is not sent to the graphics chip.
+func _walls_shown() -> bool:
+	return _free[Element.Kind.WALL].size() < POOL_SIZES[Element.Kind.WALL] or _free[Element.Kind.ROOF].size() < POOL_SIZES[Element.Kind.ROOF]
+
+
 func hush(her: Vector2, kite: Vector2, metre: float) -> void:
+	if not _walls_shown():
+		return
 	_wall_soft.set_shader_parameter("metre", metre)
 	_wall_soft.set_shader_parameter("her", her)
 	_wall_soft.set_shader_parameter("kite", kite)

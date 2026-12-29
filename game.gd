@@ -41,7 +41,6 @@ var menu: String = ""
 var riders: Array = []
 var kites: Array = []
 ## Time our own code took for the last frame, in milliseconds.
-var script_ms: float = 0.0
 ## Tests set this to choose the world, 0 means random.
 var next_seed: int = 0
 ## The first pieces of the ground, also for tests. Empty means an opening.
@@ -158,6 +157,8 @@ func _loading(dt: float) -> void:
 		return
 	view.update(dt, 1.0)
 	sound.start_next()
+	if ui.letters.draw_next():
+		return
 	if _loading_time >= LOADING_TIME and ui.loading.has_arrived():
 		ui.loading.close()
 		mode = Mode.TITLE
@@ -428,9 +429,8 @@ func _finish_run() -> void:
 
 func _process(delta: float) -> void:
 	Laps.frame(mode == Mode.RUN)
-	var from: int = Time.get_ticks_usec()
 	tick(minf(delta, 0.1))
-	script_ms = float(Time.get_ticks_usec() - from) / 1000.0
+	Laps.scripts_done()
 
 
 func tick(dt: float) -> void:
@@ -474,7 +474,7 @@ func tick(dt: float) -> void:
 		ui.title.paint(view.palette.colors[Palette.TOP], view.palette.colors[Palette.HORIZON])
 	_corner_time = maxf(_corner_time - dt, 0.0)
 	ui.tick(dt)
-	ui.debug.tick(dt, script_ms, run)
+	ui.debug.tick(dt, run)
 	Laps.lap(Laps.Part.SCREENS)
 	_tell_page(dt)
 
@@ -817,6 +817,11 @@ func _debug_action(what: String, value: Variant) -> void:
 		"debug_weather":
 			_held_weather = value
 			_hold_sky()
+		"debug_layer":
+			var which: WorldView.Extra = value
+			view.show_extra(which, not view.shows(which))
+			# The late frames count again from here, to compare with and without.
+			Laps.forget()
 
 
 # ----------------------------------------------------------------- input

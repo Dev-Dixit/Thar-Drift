@@ -9,7 +9,11 @@ const WEATHERS: PackedStringArray = ["Live", "Clear", "Wind", "Storm", "Rain"]
 const REGIONS: PackedStringArray = ["Live", "Dunes", "Fort", "Gardens"]
 
 var _tuning: Tuning
+## In the order of WorldView.Extra.
+const LAYERS: PackedStringArray = ["Sunbeams", "Dust", "Shadows", "Far dunes", "Foreground"]
+
 var _info: Label = Style.label("", 18)
+var _times: Label = Style.label("", 18)
 var _seed: LineEdit = LineEdit.new()
 var _wait: float = 0.0
 var _copied: Button
@@ -36,6 +40,8 @@ func _init(tuning: Tuning) -> void:
 	close.pressed.connect(func() -> void: visible = false)
 	head.add_child(close)
 	all.add_child(head)
+	all.add_child(_times)
+	all.add_child(_switches())
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -81,6 +87,31 @@ func _choices(what: String, names: PackedStringArray) -> Control:
 	return flow
 
 
+## Leaves one expensive layer out of the picture, until it is tapped again.
+func _switches() -> Control:
+	var flow: HFlowContainer = HFlowContainer.new()
+	for i: int in LAYERS.size():
+		var b: Button = Style.button("", false, 18)
+		b.custom_minimum_size = Vector2(68, 50)
+		b.toggle_mode = true
+		b.button_pressed = true
+		_show_switch(b, i)
+		b.toggled.connect(func(_on: bool) -> void:
+			_show_switch(b, i)
+			action.emit("debug_layer", i))
+		flow.add_child(b)
+	return flow
+
+
+func _show_switch(b: Button, i: int) -> void:
+	b.text = LAYERS[i] + (" on" if b.button_pressed else " off")
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var on: bool = b.button_pressed
+		b.add_theme_stylebox_override(state, Style.box(Color(Style.MARIGOLD, 0.34) if on else Color(1, 0.95, 0.87, 0.07), 14.0, 10.0))
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, Style.CREAM if b.button_pressed else Style.SOFT)
+
+
 func _slider(key: String) -> Control:
 	var entry: Dictionary = _tuning.ranges[key]
 	var box: VBoxContainer = Style.column(-8)
@@ -99,14 +130,28 @@ func _slider(key: String) -> Control:
 	return box
 
 
-func tick(dt: float, script_ms: float, run: RunSim) -> void:
+## The chip is only timed while the panel is open: timing it costs a little.
+func _open_or_close() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), is_visible_in_tree())
+
+
+func _ready() -> void:
+	visibility_changed.connect(_open_or_close)
+	if not RenderingServer.frame_post_draw.is_connected(Laps.drawn):
+		RenderingServer.frame_post_draw.connect(Laps.drawn)
+
+
+func tick(dt: float, run: RunSim) -> void:
 	if not visible:
 		return
 	_wait -= dt
 	if _wait > 0.0:
 		return
 	_wait = 0.25
-	_info.text = "%d fps  %d draws  %.1f ms\n%d m  %.1f m/s  seed %d\n%s" % [
+	var chip: float = RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	_info.text = "%d fps  %d draws  %d triangles\n%d m  %.1f m/s  seed %d" % [
 		int(Performance.get_monitor(Performance.TIME_FPS)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
-		script_ms, int(run.rider.x), run.rider.speed, run.seed_value, Laps.words()]
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		int(run.rider.x), run.rider.speed, run.seed_value]
+	_times.text = Laps.words() + ("\nGraphics chip: %.1f ms" % chip if chip > 0.0 else "\nGraphics chip: this phone does not tell")

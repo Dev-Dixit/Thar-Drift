@@ -82,6 +82,11 @@ var _beat: MeshInstance2D = MeshInstance2D.new()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _dust_color: Color = Color.WHITE
 
+## Layers that cost the graphics chip most. The tuning panel can leave them out,
+## to find out on a real phone which one makes a frame late.
+enum Extra { SUNBEAMS, DUST, SHADOWS, DUNES, FOREGROUND }
+var _left_out: PackedByteArray = PackedByteArray([0, 0, 0, 0, 0])
+
 const MAX_FLOWERS: int = 72
 
 
@@ -100,7 +105,7 @@ func _init(tuning: Tuning, golden: Dictionary, mira: Dictionary) -> void:
 		var layer: DuneLayer = DuneLayer.new(config)
 		_layers.append(layer)
 		_stage.add_child(layer)
-	_weather = WeatherView.new(_grid(104, 48, 1.0 + OVER))
+	_weather = WeatherView.new(_grid(48, 40, 1.0 + OVER))
 	_stage.add_child(_weather.back)
 	_stage.add_child(_world)
 	_make_flowers()
@@ -132,6 +137,21 @@ func _ready() -> void:
 	for node: CanvasItem in [_weather.sand, _weather.rain, _weather.rush, _flowers]:
 		Shape.never_cull(node)
 	_moments.ready()
+
+
+func show_extra(which: Extra, on: bool) -> void:
+	_left_out[which] = 0 if on else 1
+	_shadows.visible = shows(Extra.SHADOWS)
+	_weather.dusty = shows(Extra.DUST)
+	for puffs: Puffs in [_dust, _bits, _grains]:
+		puffs.visible = shows(Extra.DUST)
+	for layer: DuneLayer in _layers:
+		layer.visible = shows(Extra.DUNES)
+	_paint(true)
+
+
+func shows(which: Extra) -> bool:
+	return _left_out[which] == 0
 
 
 ## A ring of dust that runs outwards after a perfect landing.
@@ -309,7 +329,7 @@ func update(dt: float, alpha: float) -> void:
 	Laps.lap(Laps.Part.FRONT)
 	_moments.update(dt, run, alpha, camera, screen)
 	_foreground.modulate.a = 1.0 - _moments.deep
-	_foreground.visible = _moments.deep < 0.99
+	_foreground.visible = _moments.deep < 0.99 and shows(Extra.FOREGROUND)
 	journey.update(dt, run, camera)
 	ghost.update(dt, daily, run.time)
 	Laps.lap(Laps.Part.MOMENTS)
@@ -405,6 +425,24 @@ func _light(at: Vector2, rider: RiderSim) -> void:
 	RenderingServer.global_shader_parameter_set("g_sun", Vector4(way.x, way.y, lerpf(_rim_light, 1.3, bolt), lerpf(_side_light, 1.2, bolt)))
 
 
+## The height on the screen below which the sand she rides on fills the whole
+## picture. The far dunes end there: a third of them was painted for nobody.
+func _hidden_below(screen: Vector2) -> float:
+	var low: float = -1.0e9
+	var from: int = floori(camera.left()) - 4
+	var to: int = ceili(camera.right()) + 4
+	if to + 1 >= run.terrain.generated_to:
+		return 1.0e6
+	for e: Element in run.terrain.elements:
+		# A hole in the sand shows what is behind.
+		if (e.is_gap() or e.kind == Element.Kind.BRIDGE) and e.x1 > from - 2 and e.x0 < to + 2:
+			return 1.0e6
+	for x: int in range(from, to + 1, 3):
+		low = maxf(low, run.terrain.grid_y(x))
+	# Room for what lies between two steps, and for the soft edge.
+	return screen.y * 0.5 + (low + 1.5 - camera.y) * screen.x / camera.shown_width()
+
+
 func _place_layers(dt: float, screen: Vector2) -> void:
 	_drift += dt
 	_trend_y = lerpf(_trend_y, camera.y, 1.0 - exp(-1.1 * dt))
@@ -415,9 +453,12 @@ func _place_layers(dt: float, screen: Vector2) -> void:
 	# When the view widens, near layers shrink a little more than far ones.
 	var zoom: float = 38.0 / camera.width
 	var region: int = run.terrain.region_at(camera.right() + 20.0)
+	var hidden: float = _hidden_below(screen)
 	for layer: DuneLayer in _layers:
 		var unit: float = screen.y / LAYER_UNITS * lerpf(1.0, zoom, layer.follow * 0.8)
-		layer.place(screen, unit, camera.x * layer.follow, bounce * layer.follow, region, run.seed_value, _drift)
+		layer.place(screen, unit, camera.x * layer.follow, bounce * layer.follow, region, run.seed_value, _drift, hidden)
+	for i: int in _layers.size() - 1:
+		_layers[i].covered_by(_layers[i + 1])
 	_sky_material.set_shader_parameter("drift", fposmod(_drift * 0.004 + camera.x * 0.00012, 360.0))
 
 
@@ -444,6 +485,8 @@ func _paint(now: bool) -> void:
 		var mist: Color = tones[i].lerp(horizon, 0.50 - 0.05 * float(i))
 		mist.a = 0.85
 		_layers[i].paint(tones[i], shade, mist, Palette.blend(tones[i], deeper, 0.62 - 0.07 * float(i)))
+	if not shows(Extra.DUNES):
+		RenderingServer.set_default_clear_color(tones[5])
 	var near: Color = c[Palette.NEAR]
 	var light: Color = Palette.blend(near, c[Palette.SUN], 0.20)
 	_ground.paint(near, light, near.darkened(0.34))
@@ -479,7 +522,7 @@ func _paint(now: bool) -> void:
 	RenderingServer.global_shader_parameter_set("g_rim", Vector4(sun.r, sun.g, sun.b, 0.75 * day * clear))
 	RenderingServer.global_shader_parameter_set("g_heat", smoothstep(0.75, 1.0, high) * day * clear)
 	_weather.sun_at = sun_at
-	_weather.beams = 0.36 * day * (1.0 - high * high) * (1.0 - a.rain) + 0.25 * a.storm * day
+	_weather.beams = 0.36 * day * (1.0 - high * high) * (1.0 - a.rain) + 0.25 * a.storm * day if shows(Extra.SUNBEAMS) else 0.0
 	var night: float = fposmod(a.day_time - 0.80, 1.0) / 0.42
 	_sky_material.set_shader_parameter("moon_at", Vector2(0.80 - 0.16 * night, 0.52 - 0.36 * sin(clampf(night, 0.0, 1.0) * PI)))
 

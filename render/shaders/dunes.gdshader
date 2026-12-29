@@ -8,6 +8,13 @@ uniform float size = 1.0;
 uniform float wave = 20.0;
 uniform float phase = 0.0;
 uniform float depth = 20.0;
+// The dune she rides on hides everything below this height.
+uniform float hidden = 1.0e6;
+// The next layer: its size, wave and phase, and the way from here to there.
+// This strip ends just below that crest, the rest would be painted for nobody.
+uniform vec3 next = vec3(0.0);
+uniform vec4 to_next = vec4(1.0, 0.0, 0.0, 1.0);
+uniform vec2 next_at = vec2(0.0);
 uniform vec4 color : source_color = vec4(1.0);
 uniform vec4 shade_color : source_color = vec4(0.5);
 uniform vec4 mist : source_color = vec4(1.0);
@@ -26,25 +33,32 @@ float hill(float t) {
 	return q * q * (1.7 - 0.7 * q);
 }
 
-float turn_at(float x) {
-	return x / wave + 0.22 * sin(x / wave * 1.7 + phase) + phase;
+// dune is size, wave and phase of a layer.
+float turn_at(float x, vec3 dune) {
+	return x / dune.y + 0.22 * sin(x / dune.y * 1.7 + dune.z) + dune.z;
 }
 
-float height(float x) {
-	float big = hill(turn_at(x)) * (0.72 + 0.28 * sin(x / wave * 0.9 + phase * 2.3));
-	float low = 0.30 * sin(x / wave * 1.15 + phase * 5.0) + 0.16 * sin(x / wave * 2.7 + phase);
-	return size * (big * 0.8 + low);
+float height(float x, vec3 dune) {
+	float big = hill(turn_at(x, dune)) * (0.72 + 0.28 * sin(x / dune.y * 0.9 + dune.z * 2.3));
+	float low = 0.30 * sin(x / dune.y * 1.15 + dune.z * 5.0) + 0.16 * sin(x / dune.y * 2.7 + dune.z);
+	return dune.x * (big * 0.8 + low);
 }
 
 void vertex() {
 	float px = pixel_size(MODEL_MATRIX, CANVAS_MATRIX);
 	float x = start + VERTEX.x * spacing;
-	float h = height(x);
-	float slope = (height(x + 0.05) - h) / 0.05;
-	v_turn = turn_at(x);
+	vec3 dune = vec3(size, wave, phase);
+	float h = height(x, dune);
+	float slope = (height(x + 0.05, dune) - h) / 0.05;
+	v_turn = turn_at(x, dune);
 	v_slope = slope;
 	h += g_heat * px * 1.5 * sin(x * 5.0 + g_time * 6.0) * sin(x * 1.3 - g_time * 2.2);
-	v_low = max(VERTEX.y, 0.0) * depth;
+	float deep = min(depth, hidden + h);
+	if (next.x > 0.0) {
+		vec2 crest = to_next.xy * x - to_next.zw * h + next_at;
+		deep = min(deep, (-height(crest.x, next) - crest.y) / to_next.w + 0.5);
+	}
+	v_low = max(VERTEX.y, 0.0) * max(deep, 0.0);
 	v_edge = VERTEX.y < -0.5 ? 0.0 : 1.0;
 	float y = -h + v_low;
 	if (VERTEX.y < -0.5) {

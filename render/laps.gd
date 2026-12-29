@@ -19,6 +19,19 @@ static var late: int = 0
 static var longest: float = 0.0
 static var slowest: String = ""
 static var slowest_ms: float = 0.0
+## A frame has three parts: our scripts, the engine that turns them into orders
+## for the graphics chip, and waiting until that chip and the screen are ready.
+## On Android the picture is handed over only after the engine is done, so the
+## split is right there. On a desktop part of the waiting counts as engine.
+enum Share { SCRIPTS, ENGINE, WAITING }
+const SHARES: PackedStringArray = ["scripts", "engine", "waiting"]
+static var shares: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+## The same of the longest frame, and what the late frames had too much of.
+static var longest_shares: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+static var late_from: PackedInt32Array = PackedInt32Array([0, 0, 0])
+static var _usual: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+static var _scripts_end: int = 0
+static var _drawn: int = 0
 static var _last_frame: int = 0
 static var _screen_ms: float = 1000.0 / 60.0
 
@@ -48,34 +61,65 @@ static func forget() -> void:
 	slowest = ""
 	slowest_ms = 0.0
 	_last_frame = 0
+	late_from.fill(0)
+	longest_shares.fill(0.0)
+	_usual.fill(0.0)
 	var rate: float = DisplayServer.screen_get_refresh_rate()
 	_screen_ms = 1000.0 / (rate if rate > 20.0 else 60.0)
 
 
-## Called first thing in a frame, so ms still holds the frame before. Whatever
-## the scripts did not need went into drawing or into waiting for the screen.
+## The scripts of this frame are done, the engine takes over.
+static func scripts_done() -> void:
+	_scripts_end = Time.get_ticks_usec()
+
+
+## The engine has given all its orders for this picture.
+static func drawn() -> void:
+	_drawn = Time.get_ticks_usec()
+
+
+## Called first thing in a frame, so everything still describes the one before.
 static func frame(counts: bool) -> void:
 	var now: int = Time.get_ticks_usec()
-	var took: float = float(now - _last_frame) * 0.001
-	var known: bool = _last_frame > 0 and counts
+	var began: int = _last_frame
 	_last_frame = now if counts else 0
-	if not known:
+	if began == 0 or not counts:
 		return
+	count(began, _scripts_end, _drawn, now)
+
+
+## One frame, from the four times it was seen at.
+static func count(began: int, scripts_end: int, drawn_at: int, now: int) -> void:
+	var took: float = float(now - began) * 0.001
+	# Without a picture, as in a hidden window, all the rest was waiting.
+	var engine_end: int = maxi(drawn_at, scripts_end)
+	shares[Share.SCRIPTS] = float(scripts_end - began) * 0.001
+	shares[Share.ENGINE] = float(engine_end - scripts_end) * 0.001
+	shares[Share.WAITING] = float(now - engine_end) * 0.001
 	frames += 1
 	if took > _screen_ms * LATE:
 		late += 1
+		var most: int = 0
+		for k: int in 3:
+			if shares[k] - _usual[k] > shares[most] - _usual[most]:
+				most = k
+		late_from[most] += 1
+	for k: int in 3:
+		_usual[k] = shares[k] if frames == 1 else lerpf(_usual[k], shares[k], 0.05 if took <= _screen_ms * LATE else 0.01)
 	if took <= longest:
 		return
 	longest = took
-	var most: int = 0
-	var all: float = 0.0
+	var part: int = 0
+	for k: int in 3:
+		longest_shares[k] = shares[k]
 	for k: int in PARTS:
-		all += ms[k]
-		if ms[k] > ms[most]:
-			most = k
-	slowest = "drawing" if took - all > ms[most] else NAMES[most]
-	slowest_ms = maxf(took - all, ms[most])
+		if ms[k] > ms[part]:
+			part = k
+	slowest = NAMES[part]
+	slowest_ms = ms[part]
 
 
 static func words() -> String:
-	return "Late: %d of %d frames\nLongest %.0f ms: %s %.0f ms" % [late, frames, longest, slowest, slowest_ms]
+	return "Usual frame: scripts %.1f, engine %.1f, waiting %.1f ms\nLate: %d of %d.  Cause: scripts %d, engine %d, waiting %d\nLongest %.0f ms: scripts %.1f, engine %.1f, waiting %.1f\nSlowest script in it: %s %.1f ms" % [
+		_usual[0], _usual[1], _usual[2], late, frames, late_from[0], late_from[1], late_from[2],
+		longest, longest_shares[0], longest_shares[1], longest_shares[2], slowest if slowest != "" else "-", slowest_ms]

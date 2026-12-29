@@ -113,14 +113,17 @@ func shape_height(x: float) -> float:
 	return _size * (big * 0.8 + 0.30 * sin(k * 1.15 + _phase * 5.0) + 0.16 * sin(k * 2.7 + _phase))
 
 
+## Nothing is drawn below hidden, a height on the screen.
 ## Places the layer for this frame. unit is pixels per layer metre.
-func place(screen: Vector2, unit: float, scroll: float, drop: float, region: int, seed_value: int, drift: float) -> void:
+func place(screen: Vector2, unit: float, scroll: float, drop: float, region: int, seed_value: int, drift: float, hidden: float) -> void:
 	var wide: float = screen.x / unit
 	var axis: Vector2 = Vector2.from_angle(tilt)
 	rotation = tilt
 	scale = Vector2(unit, unit)
 	position = Vector2(screen.x * 0.5, screen.y * base + drop) - axis * (scroll + wide * 0.5) * unit
 	_material.set_shader_parameter("start", floorf((scroll - 1.5) / SPACING) * SPACING)
+	# Leaning, the strip is lower at one end.
+	_material.set_shader_parameter("hidden", (hidden - position.y + absf(sin(tilt)) * screen.x) / (unit * cos(tilt)) if hidden < 1.0e5 else 1.0e6)
 	var first: int = floori((scroll - 16.0) / _slot)
 	for n: int in range(first, first + POOL):
 		var i: int = posmod(n, POOL)
@@ -130,6 +133,14 @@ func place(screen: Vector2, unit: float, scroll: float, drop: float, region: int
 		if _props[i].has_meta("walks"):
 			_props[i].position.x = float(_props[i].get_meta("walks")) + fposmod(drift, 400.0) * 0.25
 			_props[i].position.y = -shape_height(_props[i].position.x + 3.0) + 0.25
+
+
+## The next layer hides everything below its crest. Call it after both are placed.
+func covered_by(next: DuneLayer) -> void:
+	var way: Transform2D = next.transform.affine_inverse() * transform
+	_material.set_shader_parameter("next", Vector3(next._size, next._wave, next._phase))
+	_material.set_shader_parameter("to_next", Vector4(way.x.x, way.x.y, way.y.x, way.y.y))
+	_material.set_shader_parameter("next_at", way.origin)
 
 
 func _fill_slot(prop: MeshInstance2D, n: int, region: int, seed_value: int) -> void:

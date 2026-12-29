@@ -31,6 +31,8 @@ want endings && sim endings 100 -s tests/test_endings.gd
 if want falls; then
   for p in 0 1 2; do sim "falls_$p" 160 -s tests/test_falls.gd -- --falls=75 --part=$p; done
 fi
+want letters && sim letters 150 -s tests/test_letters.gd
+want laps && sim laps 30 -s tests/test_laps.gd
 want detail && sim detail 100 -s tests/test_detail.gd
 want unit && sim audio 100 -s tests/test_audio.gd
 if want terrain; then
@@ -73,6 +75,8 @@ show terrain terrain_a terrain_b
 show moments moments
 show again again
 show detail detail
+show laps laps
+show letters letters
 show endings endings
 show falls falls_0 falls_1 falls_2
 show labels labels

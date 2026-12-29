@@ -15,6 +15,7 @@ var results: ResultsScreen = ResultsScreen.new()
 var story: StoryScreen
 var menus: Dictionary = {}
 var debug: DebugPanel
+var letters: Letters = Letters.new()
 var _screens: Array[Screen] = []
 var _blur: ColorRect = ColorRect.new()
 var _blur_material: ShaderMaterial = ShaderMaterial.new()
@@ -64,7 +65,7 @@ func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning, journey: J
 	for i: int in 4:
 		var words: Label = Style.label("", 40, Style.CREAM, true)
 		words.add_theme_color_override("font_outline_color", Color(Style.INK, 0.9))
-		words.add_theme_constant_override("outline_size", 12)
+		words.add_theme_constant_override("outline_size", Letters.OUTLINE)
 		words.visible = false
 		_shouts.append(words)
 		_shout_age.append(99.0)
@@ -85,6 +86,8 @@ func build(goals: Goals, riders: Array, kites: Array, tuning: Tuning, journey: J
 	debug = DebugPanel.new(tuning)
 	debug.action.connect(func(what: String, value: Variant) -> void: action.emit(what, value))
 	add_child(debug)
+	add_child(letters)
+	letters.collect(self)
 	get_viewport().size_changed.connect(fit)
 	fit()
 

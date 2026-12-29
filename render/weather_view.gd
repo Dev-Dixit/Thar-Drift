@@ -17,6 +17,8 @@ var struck: bool = false
 ## Strength of the sunbeams and where the sun stands, set by the world.
 var beams: float = 0.0
 var sun_at: Vector2 = Vector2.ZERO
+## Switched off only from the tuning panel.
+var dusty: bool = true
 var _rush: float = 0.0
 var _flash_wait: float = 6.0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -27,7 +29,7 @@ func _init(quad: ArrayMesh) -> void:
 	for node: MeshInstance2D in [back, front]:
 		node.mesh = quad
 		node.material = _material("veil")
-	back.mesh = _fan(256, 34)
+	back.mesh = _fan(192, 14)
 	(back.material as ShaderMaterial).set_shader_parameter("fan", 1.0)
 	var drops: ArrayMesh = _streak_mesh()
 	for node: MeshInstance2D in [sand, rain, rush]:
@@ -102,9 +104,12 @@ func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shi
 	for node: MeshInstance2D in [back, front]:
 		var m: ShaderMaterial = node.material
 		node.scale = screen
-		var strength: float = ambience.storm * (0.46 if node == back else 0.16) + ambience.wind * (0.05 if node == back else 0.0)
+		var strength: float = ambience.storm * (0.46 if node == back else 0.16) + ambience.wind * (0.05 if node == back else 0.0) if dusty else 0.0
 		var rays: float = beams if node == back else 0.0
 		node.visible = strength > 0.004 or rays > 0.01
+		# Nothing is sent to the graphics chip for a sheet nobody sees.
+		if not node.visible:
+			continue
 		m.set_shader_parameter("beams", rays)
 		m.set_shader_parameter("sun_at", sun_at)
 		m.set_shader_parameter("beam_color", colors[Palette.SUN])
@@ -113,32 +118,35 @@ func update(dt: float, screen: Vector2, ambience: Ambience, rider: RiderSim, shi
 		m.set_shader_parameter("aspect", aspect)
 		m.set_shader_parameter("scroll", shift.x * 0.0016)
 	var blow: float = clampf(ambience.wind * 0.42 + ambience.storm * 0.58, 0.0, 1.0)
-	sand.visible = blow > 0.02
-	var s: ShaderMaterial = sand.material
-	s.set_shader_parameter("area", screen)
-	s.set_shader_parameter("amount", blow)
-	s.set_shader_parameter("shift", shift)
-	s.set_shader_parameter("velocity", Vector2(-620.0 - 420.0 * ambience.storm, 70.0) * screen.y / 720.0)
-	s.set_shader_parameter("streak", Vector2(70.0 + rider.speed * 2.2 + 50.0 * ambience.storm, 4.2) * screen.y / 720.0)
-	s.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#FFE3B5"), 0.4), 0.26))
+	sand.visible = blow > 0.02 and dusty
+	if sand.visible:
+		var s: ShaderMaterial = sand.material
+		s.set_shader_parameter("area", screen)
+		s.set_shader_parameter("amount", blow)
+		s.set_shader_parameter("shift", shift)
+		s.set_shader_parameter("velocity", Vector2(-620.0 - 420.0 * ambience.storm, 70.0) * screen.y / 720.0)
+		s.set_shader_parameter("streak", Vector2(70.0 + rider.speed * 2.2 + 50.0 * ambience.storm, 4.2) * screen.y / 720.0)
+		s.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#FFE3B5"), 0.4), 0.26))
 	rain.visible = ambience.rain > 0.02
-	var r: ShaderMaterial = rain.material
-	r.set_shader_parameter("area", screen)
-	r.set_shader_parameter("amount", ambience.rain)
-	r.set_shader_parameter("shift", shift)
-	r.set_shader_parameter("velocity", Vector2(-260.0, 1250.0) * screen.y / 720.0)
-	r.set_shader_parameter("streak", Vector2(46.0, 2.2) * screen.y / 720.0)
-	r.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#DCE9F5"), 0.7), 0.40))
+	if rain.visible:
+		var r: ShaderMaterial = rain.material
+		r.set_shader_parameter("area", screen)
+		r.set_shader_parameter("amount", ambience.rain)
+		r.set_shader_parameter("shift", shift)
+		r.set_shader_parameter("velocity", Vector2(-260.0, 1250.0) * screen.y / 720.0)
+		r.set_shader_parameter("streak", Vector2(46.0, 2.2) * screen.y / 720.0)
+		r.set_shader_parameter("color", Color(colors[Palette.HORIZON].lerp(Color("#DCE9F5"), 0.7), 0.40))
 	var fast: float = clampf((rider.speed - RUSH_FROM) / 7.0, 0.0, 1.0) if rider.state != RiderSim.State.CRASH else 0.0
 	_rush = move_toward(_rush, fast * (0.4 if calm_light else 1.0), dt * 2.5)
 	rush.visible = _rush > 0.01
-	var w: ShaderMaterial = rush.material
-	w.set_shader_parameter("area", screen)
-	w.set_shader_parameter("amount", 0.05 + 0.22 * _rush)
-	w.set_shader_parameter("shift", shift * 1.6)
-	w.set_shader_parameter("velocity", Vector2(-1500.0, 1500.0 * tan(rider.angle) * -0.35 if rider.is_grounded() else 0.0) * screen.y / 720.0)
-	w.set_shader_parameter("streak", Vector2(190.0 + 170.0 * _rush, 2.6) * screen.y / 720.0)
-	w.set_shader_parameter("color", Color(Color("#FFF6E4"), 0.55 * _rush))
+	if rush.visible:
+		var w: ShaderMaterial = rush.material
+		w.set_shader_parameter("area", screen)
+		w.set_shader_parameter("amount", 0.05 + 0.22 * _rush)
+		w.set_shader_parameter("shift", shift * 1.6)
+		w.set_shader_parameter("velocity", Vector2(-1500.0, 1500.0 * tan(rider.angle) * -0.35 if rider.is_grounded() else 0.0) * screen.y / 720.0)
+		w.set_shader_parameter("streak", Vector2(190.0 + 170.0 * _rush, 2.6) * screen.y / 720.0)
+		w.set_shader_parameter("color", Color(Color("#FFF6E4"), 0.55 * _rush))
 	# Distant lightning: a soft glow in the clouds, never a hard flash.
 	struck = false
 	flash = maxf(flash - dt * 1.6, 0.0)
