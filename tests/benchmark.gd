@@ -73,6 +73,13 @@ func _run() -> void:
 				draws += now
 				most_draws = maxi(most_draws, now)
 				corners += int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	# Every ride is the same every time, so the lowest of a few runs per frame
+	# leaves the noise of the machine out.
+	if arg("out", "") != "":
+		var file: FileAccess = FileAccess.open(arg("out", ""), FileAccess.WRITE)
+		for t: float in times:
+			file.store_line("%.3f" % t)
+		file.close()
 	print("BENCH script %s" % _line(times))
 	print("BENCH render on the processor %s" % _line(cpu))
 	print("BENCH picture %s" % _line(gpu))

@@ -98,7 +98,33 @@ func _initialize() -> void:
 	print("NOTE camera %.2f: the kite sits on her head in %.2f%% of frames" % [aspect, squeezed])
 	var ok: bool = squeezed < 1.0 and part >= 99.0 and most <= MOST_TILT and on_sand <= MOST_ON_SAND and fastest <= MOST_SPEED and jerk <= 2.5 and swing >= 2.5 and roams >= 6.0
 	report("camera", ok, "%.2f: kite whole in %.2f%% of frames (99 needed), tilt up to %.1f degrees (5) at %.1f a second (16), swings %.1f (2.5 needed), she roams %.1f%% (6 needed)" % [aspect, part, most, fastest, swing, roams])
+	_calm_eyes(tuning, aspect)
 	done()
+
+
+## Reduced motion: no tilt, no pushing in or out, no sway, in a whole ride.
+func _calm_eyes(tuning: Tuning, aspect: float) -> void:
+	var run: RunSim = RunSim.new(3, tuning, 0.4)
+	var bot: Bot = Bot.new(3, 0.8)
+	var camera: CameraRig = CameraRig.new(tuning)
+	camera.aspect = aspect
+	camera.reduced_motion = true
+	camera.snap(run.terrain, 0.0, run.rider.y, 0.0)
+	run.rider.push_off()
+	var most: float = 0.0
+	var pushed: float = 0.0
+	for i: int in 9000:
+		bot.step(run, camera.right())
+		run.step(bot.pressed, bot.released, bot.held)
+		if i % 2 == 1:
+			continue
+		_follow(camera, run)
+		run.events.clear()
+		if i % 400 == 0:
+			camera.landing(1.0)
+		most = maxf(most, absf(_tilt(camera)))
+		pushed = maxf(pushed, absf(camera.shown_width() / camera.width - 1.0))
+	report("camera", most < 0.001 and pushed < 0.001, "%.2f with reduced motion: tilt %.3f degrees, pushes %.2f%% (0 allowed)" % [aspect, most, 100.0 * pushed])
 
 
 func _follow(camera: CameraRig, run: RunSim) -> void:

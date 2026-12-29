@@ -21,6 +21,10 @@ if want camera; then
   sim camera_b 100 -s tests/test_camera.gd -- --aspect=2.3333
   sim camera_c 100 -s tests/test_camera.gd -- --aspect=1.3333
 fi
+if want camera; then
+  job corners_a 120 xvfb-run -a -s "-screen 0 900x400x24" godot --audio-driver Dummy --fixed-fps 60 --path . --resolution 480x360 -s tests/test_corners.gd
+  job corners_b 120 xvfb-run -a -s "-screen 0 900x400x24" godot --audio-driver Dummy --fixed-fps 60 --path . --resolution 840x360 -s tests/test_corners.gd
+fi
 want labels && sim labels 100 -s tests/test_labels.gd
 want endings && sim endings 100 -s tests/test_endings.gd
 want detail && sim detail 100 -s tests/test_detail.gd
@@ -59,7 +63,7 @@ show again again
 show detail detail
 show endings endings
 show labels labels
-show camera camera_a camera_b camera_c
+show camera camera_a camera_b camera_c corners_a corners_b
 show bot bot
 show shapes shapes_a shapes_b
 show avoidable avoidable_a avoidable_b
