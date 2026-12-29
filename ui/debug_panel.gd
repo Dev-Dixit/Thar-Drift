@@ -32,6 +32,7 @@ func _init(tuning: Tuning) -> void:
 	head.add_child(_info)
 	var close: Button = Style.button("Close", true, 20)
 	close.custom_minimum_size = Vector2(110, 54)
+	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close.pressed.connect(func() -> void: visible = false)
 	head.add_child(close)
 	all.add_child(head)

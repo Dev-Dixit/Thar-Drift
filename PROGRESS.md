@@ -40,3 +40,15 @@ Round 2 is complete: version 1.2.0, all checks pass, both builds are in `release
 Before pictures of 1.2.0 are taken with the same `tools/shots.sh` from commit `26f5158`.
 
 The detail round is complete: version 1.3.0, all checks pass, both builds are in `release/`.
+
+## Round F (after the first test of 1.3.0 on a phone)
+
+- [x] **F1** Camera that acts: tilt, room to move, look into drops, weight, pushes, own framing for chase, duel and glide
+- [x] **F2** Fifteen falls, fifteen different last poses, each with a small loop
+- [x] **F3** The whole kite stays in the picture
+- [ ] **F4** Smooth riding: measured and fixed here, **open until it is tested on the phone**
+- [x] **F5** She and her kite stand out from the walls of the Blue Town
+- [x] **F6** No rival kite behind a label
+- [x] **F7** Sand recordings tried again, still not reachable: the grains stay (`docs/AUDIO_SOURCES.md`)
+
+Version 1.3.1. The review with numbers is in `docs/ROUND_F_REVIEW.md`. On the phone: five taps in the top left corner open the tuning panel, its first lines show late frames, the longest frame and its slowest system.

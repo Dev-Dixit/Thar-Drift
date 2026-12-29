@@ -11,7 +11,15 @@ The plan was to use real CC0 recordings of sand. On 28 December 2026 this was tr
 | Wikipedia (to look up free audio files) | Refused twice with "too many requests" (429) |
 | Two CC0 collections on GitHub (a mirror of OpenGameArt sounds, a free effects library) | Permission to attach them was declined |
 
-So the second way of `DETAIL_SPEC.md` was taken: thousands of single random grains in layers.
+On 29 December 2026 it was tried again, for version 1.3.1:
+
+| Source | Result |
+|---|---|
+| Wikimedia Commons, Freesound | The network of the build machine does not allow these addresses |
+| Wikipedia, eight slow questions | All but one refused ("too many requests"); that one found a single gravel footstep, half a second long and not CC0 (CC BY 4.0) |
+| Six sound packages on npm, five of them with CC0 sounds | Footsteps on snow, grass, wood, carpet and concrete, sliding cards and cloth. No sand, and nothing longer than a step |
+
+So the grains stay, and the second way of `DETAIL_SPEC.md` was taken: thousands of single random grains in layers.
 
 ## How sand is made
 1. A grain is one tiny knock: its own size (pitch), force, moment, place between left and right, and a ring of one or two swings. Small grains are many and soft, big ones few and loud.
