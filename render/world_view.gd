@@ -303,7 +303,7 @@ func update(dt: float, alpha: float) -> void:
 	_chaser.guest_sits = fall.camel_sits
 	_chaser.update(dt, run.chaser, alpha, run.terrain, at + Vector2(0, -0.4), rider.is_flying())
 	Laps.lap(Laps.Part.CHASE)
-	_rivals.update(dt, run, alpha, left, right, prize)
+	_rivals.update(dt, run, alpha, left, right, prize, camera, screen)
 	Laps.lap(Laps.Part.RIVALS)
 	_foreground.update(camera, screen, run.seed_value, palette.colors[Palette.NEAR])
 	Laps.lap(Laps.Part.FRONT)
@@ -346,6 +346,11 @@ func update(dt: float, alpha: float) -> void:
 			holder.x += 5.6
 		holder += Vector2(2.5, -1.1) * fall.kite_lift
 	kite_view.update(dt, rider, rider_view.hand, holder, run.tricks.ribbons, run.tricks.charge, breeze)
+	var chest: Vector2 = rider_view.position + Vector2(0, -0.6)
+	var her: Vector2 = camera.to_screen(chest, screen)
+	var cloth: Vector2 = camera.to_screen(kite_view.kite_at, screen)
+	_moments.hush(her, cloth, 1.0 / unit)
+	_elements.hush(her, cloth, 1.0 / unit)
 	Laps.lap(Laps.Part.KITE)
 	_light(at, rider)
 	Laps.lap(Laps.Part.SHADOWS)

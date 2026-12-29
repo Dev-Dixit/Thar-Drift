@@ -24,6 +24,7 @@ func _init() -> void:
 	for m: ShaderMaterial in [_soft, _wall_soft, _gap_soft]:
 		m.shader = soft
 	_wall_soft.set_shader_parameter("haze", 0.22)
+	_wall_soft.set_shader_parameter("quiet", 0.90)
 	_wall_soft.set_shader_parameter("sun", 0.5)
 	_gap_soft.set_shader_parameter("flat_tint", 1.0)
 	_water.shader = load("res://render/shaders/water.gdshader")
@@ -41,6 +42,12 @@ func _init() -> void:
 		for i: int in POOL_SIZES[kind]:
 			pool.append(_make_node(kind))
 		_free.append(pool)
+
+
+func hush(her: Vector2, kite: Vector2, metre: float) -> void:
+	_wall_soft.set_shader_parameter("metre", metre)
+	_wall_soft.set_shader_parameter("her", her)
+	_wall_soft.set_shader_parameter("kite", kite)
 
 
 func _make_node(kind: int) -> MeshInstance2D:

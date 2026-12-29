@@ -52,6 +52,7 @@ func _init(quad: ArrayMesh) -> void:
 	_far.set_shader_parameter("haze", 0.12)
 	_town.set_shader_parameter("haze", 0.17)
 	_town.set_shader_parameter("sun", 0.55)
+	_town.set_shader_parameter("quiet", 0.86)
 	_flat.set_shader_parameter("flat_tint", 1.0)
 	_flat.set_shader_parameter("haze", 0.20)
 	for v: int in 3:
@@ -99,6 +100,14 @@ func _init(quad: ArrayMesh) -> void:
 		m.shader = load("res://render/shaders/%s.gdshader" % pair[1])
 		node.material = m
 		node.visible = false
+
+
+## Where the walls keep quiet: behind her and behind her kite.
+func hush(her: Vector2, kite: Vector2, metre: float) -> void:
+	if _slots[0].visible or _slots[1].visible or _slots[2].visible or _slots[3].visible:
+		_town.set_shader_parameter("metre", metre)
+		_town.set_shader_parameter("her", her)
+		_town.set_shader_parameter("kite", kite)
 
 
 func _node(parent: Node2D) -> MeshInstance2D:

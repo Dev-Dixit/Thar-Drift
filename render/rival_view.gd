@@ -13,6 +13,18 @@ const LOOKS: Array[Dictionary] = [
 const STRING: Color = Color("#FFF27A")
 const HOT: Color = Color("#FF6A4D")
 
+## The labels at the top belong to nobody else: a kite that would fly behind
+## them slides down its own string, so the line she cuts stays the same.
+const LABELS: float = 84.0
+const DUEL_LABELS: float = 128.0
+## Metres of air kept below the labels. A kite that has no string left to slide
+## down, high on a crest, fades out inside it instead.
+const AIR: float = 0.6
+var _camera: CameraRig = null
+# Where the lowest label ends now; the label of a duel comes and goes.
+var _labels: float = LABELS
+var _screen: Vector2 = Vector2(1600, 720)
+
 ## Stands behind the sand, so every slope covers the foot of the towers.
 var towers: Node2D = Node2D.new()
 var _stands: Array[MeshInstance2D] = []
@@ -89,7 +101,10 @@ func forget(run: RunSim) -> void:
 	_ghost.state = RiderSim.State.GLIDE
 
 
-func update(dt: float, run: RunSim, alpha: float, left: float, right: float, prize: Dictionary) -> void:
+func update(dt: float, run: RunSim, alpha: float, left: float, right: float, prize: Dictionary, camera: CameraRig, screen: Vector2) -> void:
+	_camera = camera
+	_screen = screen
+	_labels = move_toward(_labels, DUEL_LABELS if run.duel.is_active() else LABELS, dt * 200.0)
 	_clock += dt
 	for i: int in POOL:
 		var e: Element = _shown[i]
@@ -112,6 +127,24 @@ func update(dt: float, run: RunSim, alpha: float, left: float, right: float, pri
 	_duel(dt, run, alpha, prize)
 
 
+## Where the kite is drawn. Labels are this many pixels of 720 high.
+func below_labels(hand: Vector2, kite: Vector2, size: float, labels: float) -> Vector2:
+	if _camera == null or _camera.title > 0.5:
+		return kite
+	var metres: float = _camera.shown_width() / _screen.x * _screen.y / 720.0
+	var limit: float = _camera.top_at(kite.x) + labels * metres + size + AIR
+	if kite.y >= limit or hand.y <= kite.y + 0.5:
+		return kite
+	return kite.lerp(hand, clampf((limit - kite.y) / (hand.y - kite.y), 0.0, 0.85))
+
+
+func beside_labels(kite: Vector2, size: float, labels: float) -> float:
+	if _camera == null or _camera.title > 0.5:
+		return 1.0
+	var metres: float = _camera.shown_width() / _screen.x * _screen.y / 720.0
+	return clampf((kite.y - _camera.top_at(kite.x) - labels * metres - size) / (AIR * 0.8), 0.0, 1.0)
+
+
 func is_shown(e: Element) -> bool:
 	return _shown.has(e)
 
@@ -128,7 +161,7 @@ func _show(i: int, e: Element) -> void:
 
 
 func _move(i: int, e: Element, alpha: float) -> void:
-	var kite: Vector2 = e.last_kite.lerp(e.kite, alpha)
+	var kite: Vector2 = below_labels(e.hand, e.last_kite.lerp(e.kite, alpha), 1.62, _labels)
 	var line: Strand = _strings[i]
 	var flyer: Puppet = _flyers[i]
 	var arm: float = -2.35 + 0.10 * sin(_clock * 3.1 + float(i))
@@ -142,12 +175,11 @@ func _move(i: int, e: Element, alpha: float) -> void:
 		turn += fall * 5.5
 		arm = -1.6 + 0.7 * sin(_clock * 13.0)
 		line.modulate.a = clampf(2.6 - fall, 0.0, 1.0)
-		_kites[i].set_fade(clampf(3.4 - fall, 0.0, 1.0))
 	else:
 		line.span(e.hand, kite, 0.0)
 		line.modulate.a = 1.0
 		line.shine(0.30 + 0.12 * sin(_clock * 7.0))
-		_kites[i].set_fade(1.0)
+	_kites[i].set_fade((clampf(3.4 - e.touch, 0.0, 1.0) if e.cut else 1.0) * beside_labels(kite, 1.62, _labels))
 	line.push()
 	flyer.position = e.hand + Vector2(0.55, 2.05)
 	var sway: float = 0.05 * sin(_clock * 2.0 + float(i))
@@ -184,6 +216,8 @@ func _duel(dt: float, run: RunSim, alpha: float, prize: Dictionary) -> void:
 	_master.update(dt, _ghost, at, atan(run.terrain.slope_at(x)) if duel.state != DuelSim.State.LOST else -0.15, false)
 	var kite: Vector2 = duel.last_kite.lerp(duel.kite, alpha)
 	var hand: Vector2 = duel.last_hand.lerp(duel.hand, alpha)
+	if duel.state == DuelSim.State.ENTER or duel.state == DuelSim.State.FIGHT:
+		kite = below_labels(hand, kite, 2.25, DUEL_LABELS)
 	if duel.state == DuelSim.State.LOST:
 		hand.y = at.y - 2.3
 	var turn: float = (hand - kite).angle() - PI * 0.5 + 0.10 * sin(_clock * 2.2)
@@ -196,6 +230,7 @@ func _duel(dt: float, run: RunSim, alpha: float, prize: Dictionary) -> void:
 	_hot_string.modulate.a = duel.low
 	_hot_string.shine(0.45 + 0.25 * sin(_clock * 18.0))
 	_prize.set_bone(0, kite, turn, 2.3 + 0.18 * duel.low * sin(_clock * 18.0))
+	_prize.set_fade(beside_labels(kite, 2.25, DUEL_LABELS))
 	_prize.push()
 
 
