@@ -103,6 +103,11 @@ static func count(began: int, scripts_end: int, drawn_at: int, now: int) -> void
 		for k: int in 3:
 			if shares[k] - _usual[k] > shares[most] - _usual[most]:
 				most = k
+		# When every frame is late nothing is unusual: then the largest part counts.
+		if shares[most] - _usual[most] < (took - _screen_ms) * 0.3:
+			for k: int in 3:
+				if shares[k] > shares[most]:
+					most = k
 		late_from[most] += 1
 	for k: int in 3:
 		_usual[k] = shares[k] if frames == 1 else lerpf(_usual[k], shares[k], 0.05 if took <= _screen_ms * LATE else 0.01)

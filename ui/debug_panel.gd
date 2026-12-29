@@ -40,6 +40,8 @@ func _init(tuning: Tuning) -> void:
 	close.pressed.connect(func() -> void: visible = false)
 	head.add_child(close)
 	all.add_child(head)
+	for text: Label in [_info, _times] as Array[Label]:
+		text.add_theme_constant_override("line_spacing", -8)
 	all.add_child(_times)
 	all.add_child(_switches())
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -52,23 +54,28 @@ func _init(tuning: Tuning) -> void:
 	var line: HBoxContainer = Style.row(10)
 	line.add_child(Style.label("Seed", 20))
 	_seed.text = "1"
-	_seed.custom_minimum_size = Vector2(130, 52)
+	_seed.custom_minimum_size = Vector2(84, 52)
 	_seed.add_theme_font_size_override("font_size", 20)
 	line.add_child(_seed)
 	var go: Button = Style.button("Ride seed", false, 20)
-	go.custom_minimum_size = Vector2(140, 52)
+	go.custom_minimum_size = Vector2(112, 52)
 	go.pressed.connect(func() -> void: action.emit("debug_seed", _seed.text.to_int()))
 	line.add_child(go)
+	_copied = Style.button("Copy values", true, 20)
+	_copied.custom_minimum_size = Vector2(124, 52)
+	_copied.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(_tuning.to_json())
+		_copied.text = "Copied")
+	line.add_child(_copied)
+	for b: Button in [go, _copied] as Array[Button]:
+		for state: String in ["normal", "hover", "pressed"]:
+			var look: StyleBox = b.get_theme_stylebox(state)
+			look.content_margin_left = 12.0
+			look.content_margin_right = 12.0
 	list.add_child(line)
 	list.add_child(_choices("debug_region", REGIONS))
 	list.add_child(_choices("debug_time", TIMES))
 	list.add_child(_choices("debug_weather", WEATHERS))
-	_copied = Style.button("Copy values", true, 20)
-	_copied.custom_minimum_size = Vector2(200, 54)
-	_copied.pressed.connect(func() -> void:
-		DisplayServer.clipboard_set(_tuning.to_json())
-		_copied.text = "Copied")
-	list.add_child(_copied)
 	for key: String in tuning.ranges:
 		list.add_child(_slider(key))
 
@@ -77,7 +84,7 @@ func _choices(what: String, names: PackedStringArray) -> Control:
 	var flow: HFlowContainer = HFlowContainer.new()
 	for i: int in names.size():
 		var b: Button = Style.button(names[i], false, 18)
-		b.custom_minimum_size = Vector2(68, 50)
+		b.custom_minimum_size = Vector2(60, 50)
 		# The same padding in every state, or the words get cut off after a tap.
 		for state: String in ["normal", "hover", "pressed"]:
 			var tone: Color = Color(1, 0.95, 0.87, 0.27 if state == "pressed" else 0.13)

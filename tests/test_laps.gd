@@ -22,6 +22,11 @@ func _initialize() -> void:
 	Laps.count(now, now + 2000, now - 5000, now + 20000)
 	_expect(Laps.shares[Laps.Share.ENGINE] == 0.0 and absf(Laps.shares[Laps.Share.WAITING] - 18.0) < 0.01, "a frame without a picture is split wrongly")
 	Laps.forget()
+	Laps._screen_ms = 10.0
+	for i: int in 50:
+		now = _frame(now, 2000, 60000 - 100 * (i % 7), 200 + 10 * (i % 5))
+	_expect(Laps.late_from == PackedInt32Array([0, 50, 0]), "always late, and the wrong part is blamed: %s" % str(Laps.late_from))
+	Laps.forget()
 	_expect(Laps.late_from == PackedInt32Array([0, 0, 0]) and Laps.longest_shares[2] == 0.0, "a new ride does not count from zero")
 	report("laps", _wrong.is_empty(), "; ".join(_wrong) if not _wrong.is_empty() else "every late frame finds its cause: scripts, engine or waiting")
 	done()
