@@ -20,6 +20,9 @@ const GRAVITY: float = 29.0
 ## No part of her is ever faster than this, in metres a second. A hard fall
 ## with a spin needs about 30.
 const FASTEST: float = 36.0
+## Sand throws nobody up faster than this. It is the hardest throw a fall
+## begins with, all others come from her own legs pushing off while she spins.
+const BOUNCE: float = 6.5
 ## Thickness of the body at each joint, in figure units.
 const RADIUS: PackedFloat32Array = [0.16, 0.12, 0.225, 0.085, 0.085, 0.088, 0.088, 0.055, 0.055, 0.045, 0.045, 0.06, 0.06]
 ## What still touches the sand while her head is stuck in it.
@@ -388,6 +391,14 @@ func update(dt: float, rider: RiderSim, at: Vector2) -> void:
 
 func _move() -> void:
 	var fall: Vector2 = Vector2(0, GRAVITY * STEP * STEP)
+	if reason != RiderSim.Fall.RAVINE:
+		var rise: float = 0.0
+		for k: int in BODY:
+			rise += _old[k].y - p[k].y
+		rise = rise / float(BODY) - BOUNCE * STEP
+		if rise > 0.0:
+			for k: int in BODY:
+				_old[k].y -= rise
 	for k: int in JOINTS:
 		var now: Vector2 = p[k]
 		p[k] = now + ((now - _old[k]) * 0.9985 + fall).limit_length(FASTEST * STEP)
