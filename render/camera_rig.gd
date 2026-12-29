@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Every danger must be seen for 1.2 seconds. The camera works out where she will
 ## be this much later, slope and speed included, so it needs no wide reserve.
-const SEE_AHEAD: float = 1.33
+const SEE_AHEAD: float = 1.31
 ## A danger that will need its warning soon is fetched into the picture this
 ## early, so staying close over empty sand never costs a warning.
 const FETCH: float = 1.55

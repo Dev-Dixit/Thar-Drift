@@ -52,7 +52,9 @@ func _run() -> void:
 		looked += 1
 		empty += _pink(image)
 	game.queue_free()
-	await process_frame
+	RenderingServer.render_loop_enabled = true
+	for i: int in 3:
+		await process_frame
 	report("corners", empty == 0 and looked > 90 and right_most > 3.0, "%d empty points in %d pictures of %d x %d, tilted from %.1f to %.1f degrees" % [empty, looked, root.size.x, root.size.y, left_most, right_most])
 	done()
 

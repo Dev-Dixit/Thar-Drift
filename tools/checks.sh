@@ -41,10 +41,18 @@ if want saves; then sim saves_write 60 -s tests/test_saves.gd -- --phase=write; 
 # The export checks fill the processors that the simulations leave free.
 if want android; then job android 200 bash tools/check_android.sh; fi
 if want web; then job web 240 bash tools/check_web.sh; fi
+if want saves; then
+  wait "${PIDS[saves_write]}"
+  sim saves_read 90 -s tests/test_saves.gd -- --phase=read
+fi
+# The pictures in eight parts, one for each processor that is free.
+if want screenshots; then
+  export SHOT_PARTS=8
+  bash tools/shots.sh --prepare
+  for p in 0 1 2 3 4 5 6 7; do job "shots_$p" 300 bash tools/shots.sh --part=$p; done
+fi
 wait
-if want saves; then sim saves_read 90 -s tests/test_saves.gd -- --phase=read; fi
-# This one uses all processors by itself.
-if want screenshots; then job screenshots 300 bash tools/shots.sh; fi
+if want screenshots; then job screenshots 30 bash tools/shots.sh --check; fi
 wait
 # Real time matters for these, so they run together and nothing else does.
 want flow && small flow 150 -s tests/test_flow.gd
